@@ -194,7 +194,7 @@ This is the full report on the project: the problem, the ideas behind it, how ev
 | Model calls for each of those ten trials | 9 to 19, 16 on average | Counted by the program |
 | Time for each | 28 to 103 seconds, about 70 on average | Depends on how busy the free service is |
 | Links kept as support in four other trials, each passage compared with its point | 10 of 11 clearly support it | A small sample, judged by an AI assistant and not by a person |
-| Automatic tests | 507 on Windows; 548 where a real Postgres is available, as on GitHub | They test the program, not whether verdicts are true |
+| Automatic tests | 509 on Windows; 550 where a real Postgres is available, as on GitHub | They test the program, not whether verdicts are true |
 
 ### 1.3 The 30-second explanation
 
@@ -1150,7 +1150,7 @@ The judge also said CON, so there is no warning. Final answer: **false, 95% conf
 
 | Question | Measured? | How |
 |---|---|---|
-| Does the program do what the code promises? | Yes | 507 automatic tests |
+| Does the program do what the code promises? | Yes | 509 automatic tests |
 | Is the verdict right for claims with a known answer? | A little | Ten claims, one model |
 | Does research help? | A little | The same claims without research |
 | Does a kept link support its point? | A little | 11 links in four trials, judged by an AI assistant |
@@ -1471,7 +1471,7 @@ Each has the same shape: what was seen, how it was looked into, the cause, the f
 | Cost control | Tool limits | Also a hard limit on model calls, and a daily limit |
 | Busy model | The run failed | Waits, retries, backup model |
 | Use | Command line | Website, command line, LangGraph server |
-| Tests | 23 | 507 |
+| Tests | 23 | 509 |
 | Accuracy | Not measured | 8 of 10, small test |
 
 ### 13.3 Tests over time
@@ -1493,7 +1493,7 @@ More tests do not mean a better product. They mean that more promises are checke
 | The first guide said | Now |
 |---|---|
 | The project is called DebateGraph | Courtroom |
-| 23 tests | 507 |
+| 23 tests | 509 |
 | Never run with a real model or the live web | Run many times, on two free models |
 | The default is a Claude model | A free Nemotron model, with Gemini as backup |
 | "Verified" means that the address appeared in a tool's output | The page was opened, and a supporting passage is on it |
@@ -1525,7 +1525,7 @@ For the AI services, the real client libraries talk to a small pretend server on
 | Search and page reading | 27 |
 | Background trials | 25 |
 | Source evidence | 23 |
-| Going online | 21 |
+| Going online | 23 |
 | Tool budget, 20; OpenRouter, 20 | 40 |
 | Saved trials and daily allowance | 19 |
 | Website pages | 18 |
@@ -1536,7 +1536,7 @@ For the AI services, the real client libraries talk to a small pretend server on
 | A model for each agent, 10; safe for visitors, 10 | 20 |
 | Structured output, 5; model check, 5 | 10 |
 | Full flow, agent loop, one-sided modes, human review, tally, HTML | 12 |
-| **Total** | **507** |
+| **Total** | **509** |
 
 These come from 319 test functions in 25 files; many run with several inputs (**parametrised tests**). Where a real Postgres is available, the storage tests run a second time on it, which gives 548. GitHub Actions does this for every push. Each test is listed in [TEST_REPORT.md](TEST_REPORT.md).
 
@@ -1673,20 +1673,21 @@ python -m scripts.demo_site     # the pages with a pretend AI: http://127.0.0.1:
 ```mermaid
 flowchart LR
     P[Push to GitHub] --> T[GitHub Actions runs all tests<br/>with a real Postgres]
-    T -->|pass| R[Render installs requirements.lock<br/>and starts python -m web]
+    T -->|pass| R[Railway builds the Dockerfile<br/>and starts python -m web]
     T -->|fail| X[Nothing is published]
     R <--> N[(Neon Postgres)]
 ```
 
-`render.yaml` describes the site. Keys are typed into Render, never into a file. [GOING_ONLINE.md](GOING_ONLINE.md) has every step.
+The `Dockerfile` describes the site: Python 3.13, the exact packages from `requirements.lock`, and only the folders `debate` and `web`. Keys are typed into Railway, never into a file. `render.yaml` does the same for the host Render. [GOING_ONLINE.md](GOING_ONLINE.md) has every step.
 
 ### 16.4 Limits of free hosting
 
 | Limit | What it means |
 |---|---|
-| Render's free plan sleeps after 15 minutes without visitors | The next visitor waits 1 to 2 minutes |
+| Railway stops a free site that has sent nothing for 5 to 10 minutes | The next visitor has to wait while it starts |
+| $5 of use a month, no card | About $2.50 if the site never slept (estimate from its memory) |
 | 512 MB of memory | The site's peak was 234 MB when measured |
-| A tenth of a processor | Starting took 47 seconds on a test machine that slow |
+| A slow processor | Starting took 47 seconds with a tenth of a processor |
 | Files are lost at a restart | So trials are saved in Neon |
 | 50 free OpenRouter calls a day | About 2 full trials, then Gemini takes over |
 | 1,000 Tavily searches a month | Estimated at 70 to 100 trials |
@@ -2121,7 +2122,7 @@ People would compare two answers without knowing which system wrote them, and ra
 ### Engineering
 
 **48. How do you test it without a real model?**
-A pretend chat model with fixed answers, inside the real graph. 507 tests, no key and no internet.
+A pretend chat model with fixed answers, inside the real graph. 509 tests, no key and no internet.
 
 **49. What do your tests not show?**
 Whether verdicts are right, and how it behaves under many users.
@@ -2280,11 +2281,11 @@ A test with 100 claims. Without it I can't tell whether any other change helps.
 | **Provider failover** | New trials move from OpenRouter to Gemini when the free calls are gone |
 | **SSRF defence** | The server refuses internal addresses |
 | **Prompt-injection defence** | Web text is marked as data, and tools are harmless |
-| **500+ tests** | 507 on a normal computer, 548 at GitHub with Postgres |
+| **500+ tests** | 509 on a normal computer, 550 at GitHub with Postgres |
 
 - **Q: Why does it have to be atomic?** Two visitors could both see "34 left" and both start.
-- **Q: Is it deployed?** Not yet. It runs locally and is prepared for Render and Neon.
-- **Q: 548 or 507?** The storage tests run a second time where Postgres is available.
+- **Q: Is it deployed?** Not yet. It runs locally and is prepared for Railway and Neon.
+- **Q: 550 or 509?** The storage tests run a second time where Postgres is available.
 
 ---
 
@@ -2401,7 +2402,7 @@ Not used yet. Check each licence first.
 - Models: Nemotron 3.5 Super through [OpenRouter](https://openrouter.ai), Gemini 3.5 Flash Lite from [Google AI Studio](https://aistudio.google.com)
 - Search: [Tavily](https://tavily.com), [ddgs](https://pypi.org/project/ddgs/). Page reader: [Firecrawl](https://firecrawl.dev)
 - Libraries: [LangGraph and LangChain](https://docs.langchain.com), [Pydantic](https://docs.pydantic.dev), [FastAPI](https://fastapi.tiangolo.com), [SQLAlchemy](https://www.sqlalchemy.org)
-- Hosting, prepared: [Render](https://render.com), [Neon](https://neon.com)
+- Hosting, prepared: [Railway](https://railway.com), [Neon](https://neon.com)
 
 ### 24.5 Other documents in this repository
 

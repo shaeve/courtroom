@@ -1,7 +1,7 @@
 """Check the website after it went online.
 
-    python -m scripts.check_site https://your-site.onrender.com             no AI calls
-    python -m scripts.check_site https://your-site.onrender.com --debate    one real debate, up to 34 free AI calls
+    python -m scripts.check_site https://your-site.up.railway.app             no AI calls
+    python -m scripts.check_site https://your-site.up.railway.app --debate    one real debate, up to 34 free AI calls
 
 A site that sleeps may need two minutes to wake up.
 """

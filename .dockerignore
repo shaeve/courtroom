@@ -1,0 +1,6 @@
+*
+!requirements.lock
+!debate
+!web
+**/__pycache__
+**/*.db

@@ -28,3 +28,33 @@ jobs:
           python-version-file: .python-version
       - run: pip install -r requirements.lock pytest
       - run: python -m pytest -q
+  image: # what a host builds: the site must start in it and answer, within the free plan's memory
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: only-for-this-test
+          POSTGRES_DB: site_test
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version-file: .python-version
+      - run: docker build -t site .
+      - run: >-
+          docker run -d --name site --network host --memory 512m -e PORT=8080
+          -e DATABASE_URL=postgresql://postgres:only-for-this-test@localhost:5432/site_test
+          -e OPENROUTER_API_KEY=not-a-key -e GOOGLE_API_KEY=not-a-key -e TAVILY_API_KEY=not-a-key site
+      - run: pip install "$(grep '^httpx==' requirements.lock)"
+      - run: python -m scripts.check_site http://localhost:8080
+      - run: docker logs site
+        if: always()

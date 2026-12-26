@@ -118,7 +118,7 @@ No login or code: anyone who can open the site can start a trial (a debate, in t
 - **Settings:** a visitor can use their own source, model and key, and a different model for each agent. The key stays in their browser tab, is sent only for a test or their own debates, and is never saved by the site.
 - **Limits, enforced on the server:** one debate at a time, `quick` depth with one rebuttal round, 10 minutes, and `DAILY_CALL_LIMIT` model calls a day on your key (default 50). A full debate reserves 34 calls and gives back what it does not use, so 50 calls allow at least one. After that, new debates run on `DEBATE_BACKUP_MODEL` if it is set, until that service refuses; the site itself does not count or limit those calls.
 - **Storage:** debates are saved in `website.db` for 30 days. Set `DATABASE_URL` for Postgres.
-- **Not online yet.** It is ready for free hosting on Render and Neon: [docs/GOING_ONLINE.md](docs/GOING_ONLINE.md) has every step. The tests also pass on Linux and with a real Postgres, but no host has run it yet.
+- **Not online yet.** It is ready for free hosting on Railway and Neon: [docs/GOING_ONLINE.md](docs/GOING_ONLINE.md) has every step. The tests also pass on Linux and with a real Postgres, and GitHub builds the site's image with every push, but no host has run it yet.
 
 To look at the pages without using any AI calls, run `python -m scripts.demo_site`.
 

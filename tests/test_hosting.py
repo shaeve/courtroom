@@ -1,4 +1,4 @@
-"""The files a host reads: exact versions, automatic tests and the Render settings."""
+"""The files a host reads: exact versions, automatic tests, the image and the Render settings."""
 
 import re
 from pathlib import Path
@@ -50,3 +50,21 @@ def test_the_automatic_tests_use_the_same_versions_and_no_secrets():
     assert job["env"]["TEST_DATABASE_URL"].endswith("test") and "postgres" in job["services"]
     assert (ROOT / ".python-version").read_text(encoding="utf-8").strip() == "3.13"
     assert yaml.safe_load(text)["permissions"] == {"contents": "read"}
+
+
+def test_the_image_is_built_and_tried_with_every_push():
+    steps = yaml.safe_load((ROOT / ".github/workflows/tests.yml").read_text(encoding="utf-8"))["jobs"]["image"]["steps"]
+    commands = " ".join(step.get("run", "") for step in steps)
+    assert "docker build" in commands and "--memory 512m" in commands and "scripts.check_site" in commands
+
+
+def test_the_image_holds_the_site_and_no_secret():
+    lines = [line for line in (ROOT / "Dockerfile").read_text(encoding="utf-8").splitlines() if line and not line.startswith("#")]
+    version = (ROOT / ".python-version").read_text(encoding="utf-8").strip()
+    assert lines[0] == f"FROM python:{version}-slim"
+    assert lines[-1] == 'CMD ["python", "-m", "web"]' and "USER site" in lines
+    assert "RUN pip install --no-cache-dir -r requirements.lock" in lines
+    copied = [line.split()[1:-1] for line in lines if line.startswith(("COPY", "ADD"))]
+    assert copied == [["requirements.lock"], ["debate"], ["web"]]  # never the whole folder: it can hold .env and saved trials
+    fixed = dict(line.removeprefix("ENV ").split("=", 1) for line in lines if line.startswith("ENV "))
+    assert fixed == {"SITE_HOSTED": "1", "HOST": "0.0.0.0", "PYTHONUNBUFFERED": "1", "DEBATE_BACKUP_MODEL": "google_genai:gemini-3.5-flash-lite"}

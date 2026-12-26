@@ -284,6 +284,8 @@ TESTS = {
     "test_an_address_without_encryption_is_refused": (HOSTING, "The checker insists on an encrypted address."),
     "test_every_package_has_an_exact_version_at_the_host": (HOSTING, "The host installs exactly the versions that were tested."),
     "test_the_host_runs_the_site_on_the_free_plan": (HOSTING, "The Render file starts the site on the free plan and only takes tested versions."),
+    "test_the_image_holds_the_site_and_no_secret": (HOSTING, "The image holds only the site's own two folders, runs without admin rights and has no key in it."),
+    "test_the_image_is_built_and_tried_with_every_push": (HOSTING, "GitHub builds the image and starts the site in it, within the free plan's memory."),
     "test_secrets_are_asked_for_and_never_written_down": (HOSTING, "The Render file asks for the four secrets and holds none of them."),
     "test_the_automatic_tests_use_the_same_versions_and_no_secrets": (HOSTING, "The tests at GitHub use the same versions, a real Postgres and no secrets."),
     "test_a_full_debate_that_does_not_fit_suggests_a_one_sided_one": (API, "With 21 to 33 calls left, the site says that a one-sided debate still fits."),
