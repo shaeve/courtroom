@@ -1,10 +1,20 @@
 # Courtroom
 
-**Put a rumour, a decision or a question on trial.** Two AI researchers argue opposite sides with evidence from the live web, and an AI judge rules on every point. Code checks the sources and recounts the result.
+**Put a rumour, a decision or a question on trial.**
 
-**Live site:** <https://courtroom-production.up.railway.app> (free, no sign-up; everyone shares a small daily allowance). **Full explanation:** [the project guide](docs/PROJECT_GUIDE.md).
+[![Tests](https://github.com/shaeve/courtroom/actions/workflows/tests.yml/badge.svg)](https://github.com/shaeve/courtroom/actions/workflows/tests.yml)
 
-![The start page](docs/images/website-start.png)
+**[Open the live site](https://courtroom-production.up.railway.app)** (free, no sign-up; everyone shares a small daily allowance, and the first page can take a while if the site was asleep)
+
+![A real trial: "Rs 2,000 notes are still legal tender in India", rated true, with quoted sources](docs/images/website-result.png)
+
+*A real trial from the [accuracy test](docs/ACCURACY_TEST.md), shown in today's design. The same AI model without research called this true claim false.*
+
+Two AI researchers argue opposite sides with evidence from the live web. They answer each other, and an AI judge rules on every point. Code then checks that quoted sources are real and recounts the verdict.
+
+> It summarises the evidence it finds. It can be wrong, so do not rely on it for medical, legal or money decisions.
+
+**Contents:** [Features](#features) | [Use it](#use-it) | [Set it up](#set-it-up-on-your-computer) | [Settings](#settings) | [Common problems](#fix-common-problems) | [How it works](#how-it-works) | [Results](#results) | [Put it online](#put-it-online) | [Limitations](#limitations) | [Full project guide](docs/PROJECT_GUIDE.md)
 
 ## Features
 
@@ -17,42 +27,72 @@
 - **Free by default**, with your own choice of AI service, model and key, also for each agent.
 - **Three ways to use it:** website, command line, LangGraph server.
 
-## Results
+## Use it
 
-Ten claims with published answers, chosen and fixed before testing, one run each on Gemini 3.5 Flash Lite:
+1. Open **New** and write a claim, a decision or a question, or paste a text of up to 2,000 characters. Say exactly what you mean, with names, places and dates.
+2. Choose **Full trial**, or only one side's points, and press **Start the trial**. It usually takes one to a few minutes, and you can close the page meanwhile.
+3. Read the verdict, then the points of both sides. Open the quoted pages before you rely on a point.
 
-| | Right | Unsure | Wrong |
-|---|---|---|---|
-| **Courtroom** | **8** | 2 | **0** |
-| The same model without research | 6 | 1 | 3 |
+| Start a trial | Watch it run |
+|---|---|
+| ![The start page](docs/images/website-start.png) | ![The steps of a running trial](docs/images/website-live.png) |
 
-**Ten claims are too few for an accuracy percentage:** the 95% range is about 49% to 94%. For 7 of the 10, the published answer's own page was among the sources. Details: [docs/ACCURACY_TEST.md](docs/ACCURACY_TEST.md).
+| Label on a point | What it means |
+|---|---|
+| Supports this | The page was opened, and the quoted passage is on it word for word. An AI judged that it fits |
+| Related page | About something similar, but no proof |
+| Search result only | The page was never opened |
+| From the pasted text | A quote from your own text. Nobody checked whether it is true |
+| No supporting source | Treat the point as an opinion |
+| Stands, Weakened, Refuted | The judge's ruling on the point |
 
-### How the results improved
+The percentage is the judge's confidence in its own verdict, not the chance that it is right. The site's **Guide** page explains the rest.
 
-| Problem seen in a real run | Change | After it |
-|---|---|---|
-| No page was opened: 0 of 10 points had a verified source | Half of each agent's tools are kept for reading | 2 of 6 points verified in the next run |
-| Links were lost: 0 of 10 points | The model gets a list of the pages it opened, and is asked once more | 7 of 7 points linked |
-| A real link was about something else | A supporting passage must be found on the page | 10 of 11 kept links clearly fit |
+## Set it up on your computer
 
-These are different topics and small samples, so they show that the faults were fixed, not how much better the verdicts became.
+You need [Python](https://www.python.org/downloads/) 3.12 to 3.14, [Git](https://git-scm.com/downloads) and a free [OpenRouter key](https://openrouter.ai/settings/keys). A free [Tavily key](https://app.tavily.com) makes the search much better.
 
-## Quick start
+**1. Get the code**
+
+```bash
+git clone https://github.com/shaeve/courtroom.git
+cd courtroom
+```
+
+**2. Make a virtual environment and turn it on**
+
+```bash
+python -m venv .venv
+```
+
+| System | Command to turn it on |
+|---|---|
+| Windows (PowerShell) | `.venv\Scripts\Activate.ps1` |
+| Windows (Command Prompt) | `.venv\Scripts\activate.bat` |
+| macOS or Linux | `source .venv/bin/activate` |
+
+**3. Install the packages**
 
 ```bash
 pip install -r requirements.txt
-cp .env.example .env        # add OPENROUTER_API_KEY: the default model is free
+```
 
-# Full debate + judge
-python main.py "Is it true that drinking hot water cures the flu?" --out reports/report.md
+**4. Add your keys.** Copy `.env.example` to a new file named `.env`, and write your keys after `OPENROUTER_API_KEY=` and `TAVILY_API_KEY=`. Git ignores `.env`, so the keys stay on your computer.
 
-# Long, detailed charts for one side only
-python main.py "Should I start a drone-based thermal inspection startup?" --mode pros --depth deep --out reports/pros.md
-python main.py "Should I start a drone-based thermal inspection startup?" --mode cons --depth deep --out reports/cons.md
+**5. Start the website**
 
-# Pause after the moderator frames the topic so you can approve or edit it
-python main.py "Pineapple belongs on pizza" --review
+```bash
+python -m web
+```
+
+Open <http://127.0.0.1:8000>. To look at the pages first, without keys or AI calls, run `python -m scripts.demo_site` and open <http://127.0.0.1:8123>.
+
+### Other ways to run it
+
+```bash
+python main.py "Is it true that drinking hot water cures the flu?" --depth quick --rounds 1 --out reports/report.md
+python main.py "Should I learn Python before JavaScript?" --mode pros     # one side only
+python main.py "Pineapple belongs on pizza" --review                     # approve or edit the topic first
 ```
 
 | Flag | Meaning |
@@ -64,6 +104,8 @@ python main.py "Pineapple belongs on pizza" --review
 | `--out file.md` | Save the Markdown report (missing folders are created; `reports/` is ignored by git) |
 
 Topic types are handled automatically. For a **claim** (fake-news check), PRO argues "the claim is TRUE", CON argues "FALSE or misleading", and the verdict includes a rating (true / mostly true / mixed / mostly false / false / unverifiable). For **decisions** and **open** topics, PRO is in favour and CON is against.
+
+It also runs as a LangGraph server with a visual interface: [docs/LANGGRAPH_SERVER.md](docs/LANGGRAPH_SERVER.md).
 
 ## Settings
 
@@ -103,120 +145,64 @@ If only one answer format works, set `DEBATE_STRUCTURED_METHOD` to it. OpenRoute
 
 [.env.example](.env.example) lists them all.
 
-## Run the website
+### Limits of the website
 
-```bash
-python -m web            # then open http://127.0.0.1:8000
-```
+One trial at a time, `quick` depth with one rebuttal round, 10 minutes at most, and `DAILY_CALL_LIMIT` model calls a day on the owner's key. Then `DEBATE_BACKUP_MODEL` takes over, if it is set. Visitors can use their own key: it stays in their browser tab and is never saved by the site. Trials are kept for 30 days, and anyone with a trial's link can read it. The code calls a trial a "debate".
 
-No login or code: anyone who can open the site can start a trial (a debate, in the code), on the free default model until the day's calls are used up, or on their own key. Anyone with a trial's private link can read it.
+## Fix common problems
 
-![The result of a real debate about a viral claim](docs/images/website-result.png)
-
-*A real result, on Gemini. It was saved before pages were checked for support, so its links say "Page read"; new ones say "Supports this" and quote the page.*
-
-- **Pages:** start a trial, watch it live, read the result, saved trials, Settings, and a Guide that explains how to use the site, what each label means and what it can't do. Light and dark, phone and computer.
-- **Settings:** a visitor can use their own source, model and key, and a different model for each agent. The key stays in their browser tab, is sent only for a test or their own debates, and is never saved by the site.
-- **Limits, enforced on the server:** one debate at a time, `quick` depth with one rebuttal round, 10 minutes, and `DAILY_CALL_LIMIT` model calls a day on your key (default 50). A full debate reserves 34 calls and gives back what it does not use, so 50 calls allow at least one. After that, new debates run on `DEBATE_BACKUP_MODEL` if it is set, until that service refuses; the site itself does not count or limit those calls.
-- **Storage:** debates are saved in `website.db` for 30 days. Set `DATABASE_URL` for Postgres.
-- **Online** since 27 December 2026 at <https://courtroom-production.up.railway.app>, on Railway with the database at Neon. [docs/GOING_ONLINE.md](docs/GOING_ONLINE.md) has every step for a site of your own. GitHub runs the tests with a real Postgres and tries the site's image with every push.
-
-To look at the pages without using any AI calls, run `python -m scripts.demo_site`.
-
-## Run it as a local server
-
-`langgraph.json` and `debate/server.py` let a LangGraph server run the graph, with a visual interface (Studio) and an API. Use a **Python 3.12 or 3.13** virtual environment. Python 3.15 does not work yet: the server needs `grpcio-tools` 1.81.1, which has no ready-made Windows build for it. (3.14 passed the same offline checks, but LangGraph does not list it as supported.)
-
-```bash
-python -m venv .venv                  # "python" must be 3.12 or 3.13: check with python --version
-.venv\Scripts\activate                # macOS/Linux: source .venv/bin/activate
-pip install -r requirements.txt "langgraph-cli[inmem]"
-langgraph dev
-```
-
-| Graph | What it does |
+| Problem | Fix |
 |---|---|
-| `debate` | Runs start to finish. Input: `question`, optional `mode` and `max_rounds` |
-| `debate_review` | The same, but pauses for you to approve, edit or abort the proposition |
-
-A run needs only `{"question": "..."}`. The defaults match the CLI: full debate, `standard` depth, 2 rounds. Four things differ from the CLI:
-
-- **Depth is fixed per server, not per run.** Set `DEBATE_DEPTH` (`quick`, `standard` or `deep`) before starting it. This stops a caller from choosing the most expensive setting.
-- **Rounds are capped.** A caller can ask for fewer than `DEBATE_MAX_ROUNDS`, never more.
-- **Review is a separate graph.** Use `debate_review` instead of `--review`. Resume with a new proposition as text, `true` to approve, or `false` to abort.
-- **Output is the raw debate state.** The Markdown report is CLI only.
-
-The server starts without an API key; the key is needed only when a run begins. The same files are meant for LangSmith hosting, which has not been tried. There, set API keys as secrets in the host's settings. The project adds no login or spending limit of its own, so do not expose the server publicly without both.
-
-### What the local server sends out
-
-Checked with langgraph-cli 0.5.2 and langgraph-api 0.20.7 by logging every outside connection:
-
-| Destination | When | Turn it off |
-|---|---|---|
-| LangSmith (traces, including your topics and the debate text) | Only if tracing is on. **If `LANGSMITH_API_KEY` is set, the server turns tracing on by itself** | `LANGSMITH_TRACING=false` |
-| LangGraph CLI usage analytics (OS, Python and CLI version, command name) | At every start, by default | `LANGGRAPH_CLI_NO_ANALYTICS=1` |
-| PyPI (version check) | At every start, by default | `LANGGRAPH_NO_VERSION_CHECK=true` |
-
-Set these in the terminal before starting the server, not in `.env`, which is read too late for some of them. In PowerShell:
-
-```powershell
-$env:LANGSMITH_TRACING = "false"
-$env:LANGGRAPH_CLI_NO_ANALYTICS = "1"
-$env:LANGGRAPH_NO_VERSION_CHECK = "true"
-langgraph dev
-```
-
-`langgraph dev` also opens Studio, a web page hosted at smith.langchain.com that talks to your local server from your browser. Add `--no-browser` to use only the API. Your model provider and web searches are still contacted during real runs.
+| An error names a key, such as `OPENROUTER_API_KEY` | Check that line in `.env`, then start the program again |
+| "Today's free trials are used up" | OpenRouter's free calls come back at 00:00 UTC (5:30 am in India). Or use your own key in Settings |
+| The model is busy | Wait a few minutes, or set `DEBATE_BACKUP_MODEL` |
+| Few or no sources | Set `TAVILY_API_KEY` |
+| The model's answers cannot be read | Run `python scripts/check_model.py source:model`, and set `DEBATE_STRUCTURED_METHOD` to the format that works |
+| PowerShell refuses to turn on the environment | Use the Command Prompt line instead |
+| Port 8000 is taken | Set `PORT` to another number |
 
 ## How it works
 
 ```mermaid
 flowchart TD
-    S([START]) --> F[frame<br/>moderator: classify topic,<br/>write proposition + search queries]
-    F --> H{--review?}
-    H -->|yes| A[approve_plan<br/>interrupt: human approves/edits/aborts]
-    H -->|no| K{claim?}
-    A --> K
-    K -->|yes| FC[fact_check<br/>look the claim up on<br/>fact-checking sites]
-    K -->|no| R{mode}
-    FC --> R
-    R -->|both| PR[pro_research<br/>tool-calling agent]
-    R -->|both| CR[con_research<br/>tool-calling agent]
-    R -->|pros| PR
-    R -->|cons| CR
-    PR -->|pros / cons mode| E([END: one-sided chart])
-    CR -->|pros / cons mode| E
-    PR -->|both| L[lists_ready]
-    CR -->|both| L
-    L --> PB[pro_rebut<br/>fact-checks with tools]
-    L --> CB[con_rebut<br/>fact-checks with tools]
-    PB --> G[gate<br/>moderator: continue or stop?]
-    CB --> G
-    G -->|continue| PB
-    G -->|continue| CB
-    G -->|stop| J[judge<br/>structured Verdict with a ruling per point]
-    J --> E2([END])
+    T([Your topic]) --> M[Moderator<br/>writes one clear statement]
+    M -->|claim| F[Look up published<br/>fact-checks]
+    M -->|decision or question| P & C
+    F --> P[PRO researcher<br/>searches, reads pages]
+    F --> C[CON researcher<br/>searches, reads pages]
+    P --> K[Check: is the quote<br/>really on the page?]
+    C --> K
+    K --> R[Both sides rebut]
+    R --> G{Another round<br/>useful?}
+    G -->|yes| R
+    G -->|no| J[Judge rules<br/>on every point]
+    J --> V([Verdict, recounted by code])
 ```
 
-Each research agent is its own LangGraph subgraph:
+Built with LangGraph and LangChain (agents), FastAPI (website), SQLite or Postgres (saved trials), and plain HTML, CSS and JavaScript. Each researcher is an agent that decides for itself what to search and read, within limits set in code:
 
+```mermaid
+flowchart LR
+    A[AI model] -->|asks for a tool| B[web_search<br/>fetch_page<br/>calculator]
+    B -->|result| A
+    A -->|done| D([Its findings])
+    B -->|budget used up| E[Must answer now] --> D
 ```
-agent --(tool_calls?)--> tools (web_search / fetch_page / calculator) --(budget left)--> agent ... --> final answer
-                           \--(budget used up)--> finalize (forced plain-text answer)
-```
 
-### Design decisions
+The [project guide](docs/PROJECT_GUIDE.md#7-architecture) has the detailed architecture: every step, the data flow, and what happens when something fails.
 
-- **Independent research.** PRO and CON never see each other's evidence until the rebuttal phase, so neither is anchored by the other. They run in parallel (fan-out) and the gate waits for both (join).
-- **Structured everywhere it matters.** Moderator plan, point lists, gate decision and verdict are Pydantic schemas via `with_structured_output`, not free text parsing. Claude models use the JSON-schema method, and a reply that does not fit the schema is retried once.
-- **No invented sources.** After extraction, a cited URL is kept only if `fetch_page` really read that page. URLs that only appeared in search results are listed separately as `search only`, and any other URL (invented, failed to load, or just linked inside a page) is dropped. Then one more model call copies a passage from each cited page that supports the point. Code looks it up on the page, word for word: without a real passage the link is removed, and a page that is only related is labelled so. If this check fails, the links stay and say `not checked`. The judge and the reader see the passage. Points left without a verified source are shown as `unverified`. The passage is certain to be on the page; that it fits the point is an AI's judgement.
-- **Majority is auditable.** The judge is asked to rule on every point with a weight, and code checks that it did: missing points trigger one retry, and if any are still missing the report carries an "Incomplete verdict" warning. `compute_tally` counts surviving points and weighted score in plain code, ignores rulings that match no real point, and reports how many points went unruled. It checks the judge's arithmetic and coverage, not its judgement. If it disagrees with the judge's declared winner, the report says so instead of hiding it.
-- **Known rumours are looked up first.** For a claim, code searches fact-checking sites before the research and gives both sides and the judge what they published.
-- **Bounded loops.** A hard limit on model calls per CLI debate, per-agent budgets for model turns and tool uses (if an agent asks for more calls at once than it has left, only the ones that fit run, and the report credits only tools that ran and succeeded), a hard round cap, and an LLM gate that stops early when both sides repeat themselves.
-- **Untrusted web content.** Tool output is wrapped as data, prompts tell agents never to follow instructions found in pages, and `fetch_page` blocks non-http(s) URLs and private/loopback/link-local addresses (including on redirects).
+### Why it was built this way
 
-## Project layout
+| Decision | Reason |
+|---|---|
+| Two separate researchers | One researcher would give both sides the same view |
+| Code looks up every quoted passage | A model can invent a quote; a text search cannot |
+| The moderator checks the links, not the side | A side may defend the links it chose |
+| Code recounts the verdict | Models are unreliable at counting. A disagreement is shown, not hidden |
+| Fixed limits on rounds, tools and model calls | A run can never go on, or cost, without end |
+| Web pages are treated as untrusted | A page may contain instructions. Private network addresses are blocked too |
+
+### The files
 
 ```
 main.py                 CLI
@@ -248,6 +234,27 @@ docs/PROJECT_GUIDE.md   The whole project explained, from the basics to every de
 tests/                  Offline tests using a scripted fake chat model
 ```
 
+## Results
+
+Ten claims with published answers, chosen and fixed before testing, one run each on Gemini 3.5 Flash Lite:
+
+| | Right | Unsure | Wrong |
+|---|---|---|---|
+| **Courtroom** | **8** | 2 | **0** |
+| The same model without research | 6 | 1 | 3 |
+
+**Ten claims are too few for an accuracy percentage:** the 95% range is about 49% to 94%. For 7 of the 10, the published answer's own page was among the sources. Details: [docs/ACCURACY_TEST.md](docs/ACCURACY_TEST.md).
+
+### How the results improved
+
+| Problem seen in a real run | Change | After it |
+|---|---|---|
+| No page was opened: 0 of 10 points had a verified source | Half of each agent's tools are kept for reading | 2 of 6 points verified in the next run |
+| Links were lost: 0 of 10 points | The model gets a list of the pages it opened, and is asked once more | 7 of 7 points linked |
+| A real link was about something else | A supporting passage must be found on the page | 10 of 11 kept links clearly fit |
+
+These are different topics and small samples, so they show that the faults were fixed, not how much better the verdicts became.
+
 ## Tests
 
 ```bash
@@ -257,6 +264,10 @@ python -m pytest -q
 The tests run the real graph with a scripted chat model and fake tools, so they need no API key or network. They cover the tool-calling loop and budget, two-level source evidence (verified / search only), parallel fan-out and join, the round gate and hard cap, both one-sided modes, human-review resume and abort, the majority tally, judge coverage and its retry, malformed tool input, and the SSRF guard. They do not test a real LLM, real search results or live pages.
 
 Latest results, test by test: [docs/TEST_REPORT.md](docs/TEST_REPORT.md). `python scripts/make_test_report.py` reruns the tests and rewrites it.
+
+## Put it online
+
+The live site runs on Railway from the `Dockerfile`, with its database at Neon. GitHub runs all tests, also against a real Postgres, on every push. [docs/GOING_ONLINE.md](docs/GOING_ONLINE.md) has every step for a site of your own.
 
 ## Skills demonstrated
 
@@ -292,5 +303,6 @@ Latest results, test by test: [docs/TEST_REPORT.md](docs/TEST_REPORT.md). `pytho
 | [First real runs](docs/FIRST_REAL_RUNS.md) | What happened, including what went wrong |
 | [Test report](docs/TEST_REPORT.md) | Every automatic test |
 | [Going online](docs/GOING_ONLINE.md) | Hosting, step by step |
+| [LangGraph server](docs/LANGGRAPH_SERVER.md) | Running it with LangGraph's own server and Studio |
 | [Study guide](docs/STUDY_GUIDE.md) | A shorter guide, closer to the code |
 | [Plans](docs/plans/) | The design and the work plans, as written at the time |

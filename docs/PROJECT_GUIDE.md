@@ -1582,6 +1582,8 @@ It takes about two minutes on the laptop used here, and under a minute at GitHub
 
 ![The start page](images/website-start.png)
 
+![The steps of a running trial](images/website-live.png)
+
 | Page | What it is for |
 |---|---|
 | **New** | Type a topic, choose the kind of trial, start |
@@ -1606,7 +1608,7 @@ The style follows a reference picture that I chose: a cream page, thin black lin
 
 ![A result](images/website-result.png)
 
-*A real result. It was saved before the passage check existed, so its links say "Page read". New ones say "Supports this" and quote the page.*
+*A real result from the accuracy test: a true claim that the same model, without research, called false.*
 
 ### 15.3 How the pages work
 
@@ -1705,9 +1707,10 @@ The `Dockerfile` describes the site: Python 3.13, the exact packages from `requi
 | A slow processor | Starting took 47 seconds with a tenth of a processor |
 | Files are lost at a restart | So trials are saved in Neon |
 | 50 free OpenRouter calls a day | About 2 full trials, then Gemini takes over |
+| 500 free Gemini calls a day (named in Google's refusal on 27 December 2026) | About 30 trials. One day of testing used them all |
 | 1,000 Tavily searches a month | Estimated at 70 to 100 trials |
 
-These companies change their free plans often. The numbers were checked on 25 and 26 December 2026.
+These companies change their free plans often. The numbers were checked from 25 to 27 December 2026.
 
 ### 16.5 Common problems
 
@@ -2442,5 +2445,6 @@ Not used yet. Check each licence first.
 | [FIRST_REAL_RUNS.md](FIRST_REAL_RUNS.md) | What happened in the first real trials |
 | [TEST_REPORT.md](TEST_REPORT.md) | Every automatic test |
 | [GOING_ONLINE.md](GOING_ONLINE.md) | Hosting, step by step |
+| [LANGGRAPH_SERVER.md](LANGGRAPH_SERVER.md) | Running it with LangGraph's own server and Studio |
 | [STUDY_GUIDE.md](STUDY_GUIDE.md) | A shorter guide, closer to the code |
 | [plans/](plans/) | The design and the work plans, as written at the time |
