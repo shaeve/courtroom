@@ -1,0 +1,103 @@
+"""Model and runtime configuration (env-driven)."""
+
+from __future__ import annotations
+
+import os
+from collections.abc import Mapping
+from dataclasses import dataclass
+
+from dotenv import load_dotenv
+from langchain_core.language_models.chat_models import BaseChatModel
+from langchain_core.rate_limiters import InMemoryRateLimiter
+
+from debate.providers import build_model
+
+load_dotenv()
+
+# The free model that passed our checks and finished real debates (docs/FIRST_REAL_RUNS.md).
+DEFAULT_MODEL = "openrouter:nvidia/nemotron-3.5-super-vl:free"
+# Models that failed with the usual answer format in our own checks, and the one that worked.
+TESTED_METHODS = {DEFAULT_MODEL.removeprefix("openrouter:"): "json_schema"}
+
+
+def _openrouter_speed() -> InMemoryRateLimiter:
+    """OpenRouter's free models allow 20 calls a minute."""
+    return InMemoryRateLimiter(requests_per_second=18 / 60, check_every_n_seconds=0.1, max_bucket_size=1)
+
+
+OPENROUTER_SPEED = _openrouter_speed()  # shared, because PRO, CON and the moderator run together
+ROLES = ("pro", "con", "judge", "moderator")
+VISITOR_FORMAT = "visitor_answer_format"
+STRUCTURED_METHODS = ("function_calling", "json_schema")
+
+
+def get_model_spec() -> str:
+    return os.getenv("DEBATE_MODEL") or DEFAULT_MODEL
+
+
+def get_backup_spec() -> str | None:
+    """Used when the main model is too busy, or used up for today, at the start of a debate. Unset by default."""
+    return os.getenv("DEBATE_BACKUP_MODEL") or None
+
+
+def get_role_specs() -> dict[str, str]:
+    """Roles with a model of their own, from DEBATE_PRO_MODEL and so on. The others use the main model."""
+    return {role: spec for role in ROLES if (spec := os.getenv(f"DEBATE_{role.upper()}_MODEL"))}
+
+
+def get_llms(spec: str | None = None, role_specs: Mapping[str, str] | None = None, api_key: str | None = None,
+             answer_format: str | None = None) -> tuple[BaseChatModel, dict[str, BaseChatModel]]:
+    """The main model (default from DEBATE_MODEL) and the roles' own, with the caller's key or else the owner's.
+
+    `answer_format` is for a visitor's main model. All share one speed limit, because OpenRouter counts calls per account and not per model.
+    """
+    limiter = OPENROUTER_SPEED
+    if api_key and limiter:  # someone else's allowance, so it should not wait for ours
+        limiter = _openrouter_speed()
+    main = build_model(spec or get_model_spec(), api_key, limiter)
+    roles = {role: build_model(name, api_key, limiter) for role, name in (role_specs or {}).items()}
+    if api_key:  # DEBATE_STRUCTURED_METHOD is the owner's; a visitor's format is the one that passed for their model
+        for llm in (main, *roles.values()):
+            llm.metadata = {**(llm.metadata or {}), VISITOR_FORMAT: answer_format if llm is main else None}
+    return main, roles
+
+
+def get_llm(spec: str | None = None, api_key: str | None = None) -> BaseChatModel:
+    """One chat model from "source:model"."""
+    return get_llms(spec, None, api_key)[0]
+
+
+def get_structured_method() -> str | None:
+    """How to ask for schema-shaped answers; models differ in what they support. None = not set."""
+    method = os.getenv("DEBATE_STRUCTURED_METHOD") or None
+    if method and method not in STRUCTURED_METHODS:
+        raise ValueError(f"DEBATE_STRUCTURED_METHOD must be one of {', '.join(STRUCTURED_METHODS)}, not {method!r}.")
+    return method
+
+
+def get_max_rounds() -> int:
+    return int(os.getenv("DEBATE_MAX_ROUNDS", "2"))
+
+
+@dataclass(frozen=True)
+class Depth:
+    """How hard each researcher works."""
+
+    research_turns: int  # model replies per side during research; these are what cost money
+    research_tool_calls: int  # search/read calls per side during research; free, and several fit in one turn
+    rebuttal_tool_calls: int  # fact-check calls per side per rebuttal round
+    points: int  # target number of points per list
+
+
+DEPTHS = {
+    "quick": Depth(research_turns=4, research_tool_calls=8, rebuttal_tool_calls=1, points=5),
+    "standard": Depth(research_turns=10, research_tool_calls=16, rebuttal_tool_calls=3, points=8),
+    "deep": Depth(research_turns=24, research_tool_calls=30, rebuttal_tool_calls=5, points=12),
+}
+# Single-side "detailed chart" modes ask for a longer list than a debate does.
+DETAILED_CHART_MIN_POINTS = 15
+
+
+def max_searches(budget: int) -> int:
+    """At most half of an agent's tool uses (rounded up) may be searches; the rest is for reading pages."""
+    return (budget + 1) // 2

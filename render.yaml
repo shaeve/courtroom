@@ -1,0 +1,27 @@
+# Read by Render when the owner connects the repository. See docs/GOING_ONLINE.md.
+services:
+  - type: web
+    name: courtroom
+    runtime: python
+    plan: free
+    region: singapore
+    buildCommand: pip install -r requirements.lock
+    startCommand: python -m web
+    healthCheckPath: /health
+    autoDeployTrigger: checksPass # only versions whose tests passed at GitHub
+    envVars:
+      - key: SITE_HOSTED
+        value: "1"
+      - key: HOST
+        value: 0.0.0.0
+      - key: DEBATE_BACKUP_MODEL # used when OpenRouter's free calls run out
+        value: google_genai:gemini-3.5-flash-lite
+      # Render asks for these four. Never write them here.
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: GOOGLE_API_KEY
+        sync: false
+      - key: TAVILY_API_KEY
+        sync: false
+      - key: DATABASE_URL
+        sync: false

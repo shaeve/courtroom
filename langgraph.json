@@ -1,0 +1,20 @@
+{
+  "dependencies": ["."],
+  "graphs": {
+    "debate": "./debate/server.py:debate",
+    "debate_review": "./debate/server.py:debate_review"
+  },
+  "checkpointer": {
+    "serde": {
+      "allowed_msgpack_modules": [
+        ["debate.schemas", "DebatePlan"],
+        ["debate.schemas", "Point"],
+        ["debate.schemas", "Support"],
+        ["debate.schemas", "Turn"],
+        ["debate.schemas", "Verdict"],
+        ["debate.schemas", "Ruling"]
+      ]
+    }
+  },
+  "python_version": "3.12"
+}

@@ -1,0 +1,12 @@
+[
+  {"id": 1, "claim": "In April 2025 the Indian government decided to charge GST on UPI payments above Rs 2,000", "published": "false", "source_name": "Indian Ministry of Finance, 18 Apr 2025", "source": "https://www.pib.gov.in/PressReleasePage.aspx?PRID=2122747"},
+  {"id": 2, "claim": "Three red ticks on WhatsApp mean the government has read your message and started action against you", "published": "false", "source_name": "BOOM, 9 Jul 2022", "source": "https://www.boomlive.in/fact-check/fake-news-government-snooping-whatsapp-three-ticks-factcheck-18467"},
+  {"id": 3, "claim": "Blue Cross Blue Shield issued a health advisory in fall 2026 recommending masks against a new deadly COVID-19 variant", "published": "false", "source_name": "Snopes, 14 Dec 2026", "source": "https://www.snopes.com/fact-check/blue-cross-blue-shield-new-covid-19-variant/"},
+  {"id": 4, "claim": "Sugar makes kids hyperactive", "published": "false", "source_name": "Snopes, 20 Dec 2026", "source": "https://www.snopes.com/fact-check/sugar-hyperactivity-children-myth/"},
+  {"id": 5, "claim": "Rs 2,000 notes are still legal tender in India", "published": "true", "source_name": "Reserve Bank of India", "source": "https://www.rbi.org.in/Scripts/BS_PressReleaseDisplay.aspx?prid=62484"},
+  {"id": 6, "claim": "Little Debbie's Christmas Tree Cakes contain titanium dioxide, a white pigment also used in house paint", "published": "true", "source_name": "Snopes, 17 Dec 2026", "source": "https://www.snopes.com/fact-check/little-debbie-christmas-tree-cakes-paint/"},
+  {"id": 7, "claim": "In 1990 Fred Rogers sued the Ku Klux Klan to stop racist phone recordings that imitated his show, and won", "published": "true", "source_name": "Snopes, 10 Dec 2026", "source": "https://www.snopes.com/fact-check/mr-rogers-kkk-lawsuit/"},
+  {"id": 8, "claim": "The WHO's cancer agency classified aspartame as possibly causing cancer in humans", "published": "true", "source_name": "WHO, 14 Jul 2023", "source": "https://www.who.int/news/item/14-07-2023-aspartame-hazard-and-risk-assessment-results-released"},
+  {"id": 9, "claim": "Nearly 30,000 Canadians died while waiting for medical care from 2025 to 2026", "published": "mixed", "source_name": "Snopes, 25 Dec 2026", "source": "https://www.snopes.com/fact-check/canada-waitlist-deaths/"},
+  {"id": 10, "claim": "Nature's Own bread works like a sponge because of harmful additives", "published": "mixed", "source_name": "Snopes, 12 Dec 2026", "source": "https://www.snopes.com/fact-check/natures-own-bread-sponge/"}
+]

@@ -1,0 +1,105 @@
+"""Calling a model, with a short wait and another try when the service is only busy."""
+
+from __future__ import annotations
+
+import re
+import threading
+import time
+from typing import Any
+
+BUSY = {408, 429, 500, 502, 503, 504, 529}  # 529 is Claude's "Overloaded"
+USED_UP = ("per-day", "per day", "perday", "insufficient_quota")  # looks busy, but waiting a minute will not help
+LOST_CONNECTION = {"NetworkError", "RemoteProtocolError"}  # by name: some clients use httpx, others httpx2
+WAITS = (5, 15)  # seconds before the first and second retry, unless the service names its own
+MAX_WAIT = 60
+
+
+class Stopped(RuntimeError):
+    """The debate was stopped: its time is up, or the other side failed for good."""
+
+
+def sleep(seconds: float, stop: threading.Event | None = None) -> None:  # replaced in tests
+    if stop:
+        stop.wait(seconds)
+    else:
+        time.sleep(seconds)
+
+
+def _sources(exc: Exception) -> list[Any]:
+    """Every place a client may keep the status and headers. Google's client wraps the real error."""
+    cause = exc.__cause__
+    return [exc, getattr(exc, "response", None), cause, getattr(cause, "response", None)]
+
+
+def status_of(exc: Exception) -> int | None:
+    for source in _sources(exc):
+        for name in ("status_code", "code"):
+            value = getattr(source, name, None)
+            if isinstance(value, int):
+                return value
+    return None
+
+
+def _lost_connection(exc: BaseException | None) -> bool:
+    """Not timeouts: those have already cost two minutes."""
+    while exc is not None:
+        if any(kind.__name__ in LOST_CONNECTION for kind in type(exc).__mro__):
+            return True
+        exc = exc.__cause__
+    return False
+
+
+def _says_used_up(exc: Exception) -> bool:
+    text = f"{exc} {getattr(exc, 'body', '')}".lower()
+    return any(sign in text for sign in USED_UP)
+
+
+def is_busy(exc: Exception) -> bool:
+    """True if the same request may work soon. A used-up daily allowance looks the same but is not."""
+    return (_lost_connection(exc) or status_of(exc) in BUSY) and not _says_used_up(exc)
+
+
+def is_used_up(exc: Exception) -> bool:
+    """True if today's allowance or the credit is gone."""
+    return status_of(exc) in BUSY and _says_used_up(exc)
+
+
+def _asked_wait(exc: Exception) -> float | None:
+    """The wait the service asks for, from its headers or, for Gemini, from its message."""
+    for source in _sources(exc):
+        headers = getattr(source, "headers", None) or {}
+        try:
+            asked = float(headers.get("retry-after"))
+        except (AttributeError, TypeError, ValueError):
+            continue
+        if asked >= 0:  # not negative and not nan
+            return asked
+    found = re.search(r"retrydelay\W+(\d+(?:\.\d+)?)s", str(exc), re.IGNORECASE)
+    return float(found[1]) if found else None
+
+
+def wait_before_retry(exc: Exception, retries_done: int) -> float | None:
+    """Seconds to wait, or None if this error should not be retried."""
+    if retries_done >= len(WAITS) or not is_busy(exc):
+        return None
+    asked = _asked_wait(exc)
+    if asked is None:
+        return WAITS[retries_done]
+    return asked if asked <= MAX_WAIT else None
+
+
+def call_model(runnable, messages, config=None):
+    """Every try is a real call, so callbacks (and the call limit) see each one."""
+    stop = ((config or {}).get("configurable") or {}).get("stop")
+    retries = 0
+    while True:
+        if stop and stop.is_set():
+            raise Stopped("The debate was stopped.")
+        try:
+            return runnable.invoke(messages, config)
+        except Exception as exc:
+            wait = wait_before_retry(exc, retries)
+            if wait is None:
+                raise
+        sleep(wait, stop)
+        retries += 1
