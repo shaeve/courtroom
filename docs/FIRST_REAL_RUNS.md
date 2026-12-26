@@ -174,6 +174,14 @@ Since this day one more model call names a passage for every link. Code looks th
 
 **After a review,** the search for passages was improved (whole sentences around "Dr." and "U.S.", footnote numbers, short Chinese sentences). The saved pages were tried once more on Gemini: both known wrong links were refused again. The answers differ a little from run to run: the 2008 origin of the UNESCO hoax was "supports" under one point and "related" under a similar one.
 
+## The first trial on the live site (27 December)
+
+"Is remote work better for new graduates?" on <https://courtroom-production.up.railway.app>, hosted at Railway. The site used its backup model, `gemini-3.5-flash-lite`.
+
+- 26 seconds, 15 model calls, 8 tool uses. CON won with 85% confidence; the recount agreed (25.5 against 37 points of strength).
+- **PRO: 0 of 5 points have a page that supports them. CON: 2 of 5**, both from one article about research by the New York Fed. The report shows which points have no source.
+- Search, page reading, the AI service and the database all worked from the host. OpenRouter's model has not yet been tried there.
+
 ## Bugs found and fixed
 
 | Found | Fix |

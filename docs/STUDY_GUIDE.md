@@ -1133,7 +1133,7 @@ Same graph, different trust. The server supplies storage, accepts only the quest
 A server reuses one thread for several questions. My additive reducers kept the first debate's rebuttals, so the second judge saw them. I added a reducer that can be reset and clear it when a new debate starts.
 
 **Q49. Is it deployed?**
-No. It runs on a local LangGraph server with a fake model. I have not deployed it to LangSmith, and it would need a login and a spending limit before going public.
+The website is, at https://courtroom-production.up.railway.app, on Railway with a Postgres database at Neon. The separate LangGraph server is not: it has only run locally with a fake model, and it would need a login and a spending limit before going public.
 
 ---
 
@@ -1234,7 +1234,7 @@ Common problems: missing API key (the model call errors on first use); search re
 
 **Can claim:** designed and built a LangGraph multi-agent system with tool-calling research agents, parallel branches, a gated loop, structured LLM-as-a-judge verdicts with a coverage check and deterministic tally, human-in-the-loop interrupt/resume, SSRF/prompt-injection safeguards, a LangGraph server entry point (run locally), and an offline test suite.
 
-**Cannot claim (unless you later do it):** real users or deployment (it has only run on a local server); an accuracy percentage; latency or cost figures; "searches the entire internet"; "eliminates misinformation".
+**Cannot claim (unless you later do it):** real users; a deployed LangGraph server (only the website is online); an accuracy percentage; latency or cost figures; "searches the entire internet"; "eliminates misinformation".
 
 **Note:** single-side charts produce **up to 15 points**, not "15+".
 

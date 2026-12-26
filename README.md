@@ -2,7 +2,7 @@
 
 **Put a rumour, a decision or a question on trial.** Two AI researchers argue opposite sides with evidence from the live web, and an AI judge rules on every point. Code checks the sources and recounts the result.
 
-**Live site:** not online yet; it runs on your computer with one command. **Full explanation:** [the project guide](docs/PROJECT_GUIDE.md).
+**Live site:** <https://courtroom-production.up.railway.app> (free, no sign-up; everyone shares a small daily allowance). **Full explanation:** [the project guide](docs/PROJECT_GUIDE.md).
 
 ![The start page](docs/images/website-start.png)
 
@@ -118,7 +118,7 @@ No login or code: anyone who can open the site can start a trial (a debate, in t
 - **Settings:** a visitor can use their own source, model and key, and a different model for each agent. The key stays in their browser tab, is sent only for a test or their own debates, and is never saved by the site.
 - **Limits, enforced on the server:** one debate at a time, `quick` depth with one rebuttal round, 10 minutes, and `DAILY_CALL_LIMIT` model calls a day on your key (default 50). A full debate reserves 34 calls and gives back what it does not use, so 50 calls allow at least one. After that, new debates run on `DEBATE_BACKUP_MODEL` if it is set, until that service refuses; the site itself does not count or limit those calls.
 - **Storage:** debates are saved in `website.db` for 30 days. Set `DATABASE_URL` for Postgres.
-- **Not online yet.** It is ready for free hosting on Railway and Neon: [docs/GOING_ONLINE.md](docs/GOING_ONLINE.md) has every step. The tests also pass on Linux and with a real Postgres, and GitHub builds the site's image with every push, but no host has run it yet.
+- **Online** since 27 December 2026 at <https://courtroom-production.up.railway.app>, on Railway with the database at Neon. [docs/GOING_ONLINE.md](docs/GOING_ONLINE.md) has every step for a site of your own. GitHub runs the tests with a real Postgres and tries the site's image with every push.
 
 To look at the pages without using any AI calls, run `python -m scripts.demo_site`.
 

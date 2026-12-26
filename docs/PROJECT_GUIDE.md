@@ -1,7 +1,7 @@
 # Courtroom: The Complete Project Guide
 
 **Code:** <https://github.com/shaeve/courtroom>
-**Live site:** not online yet. It runs on a computer with one command, and hosting is prepared (section 16).
+**Live site:** <https://courtroom-production.up.railway.app> (section 16).
 
 *Written 26 December 2026. The project was called DebateGraph in its first version.*
 
@@ -183,7 +183,7 @@ This is the full report on the project: the problem, the ideas behind it, how ev
 
 **Tech stack:** Python 3.13, LangGraph, LangChain, Pydantic, FastAPI, SQLAlchemy (SQLite on a computer, Postgres when hosted), plain HTML/CSS/JavaScript, pytest, GitHub Actions. AI models: Nemotron 3.5 Super (free, through OpenRouter) by default, and Gemini 3.5 Flash Lite as the backup.
 
-**Links:** code at <https://github.com/shaeve/courtroom>. There is **no live link yet**: the site runs on a computer with one command and is prepared for free hosting, but it has not been put online.
+**Links:** code at <https://github.com/shaeve/courtroom>. The site is live at <https://courtroom-production.up.railway.app> since 27 December 2026, on free hosting, and also runs on a computer with one command.
 
 ### 1.2 The main results
 
@@ -1501,7 +1501,7 @@ More tests do not mean a better product. They mean that more promises are checke
 | No retries | Up to two, each counted |
 | Known gap: DNS rebinding | Closed |
 | No accuracy test | Ten claims |
-| No website | Built, not online yet |
+| No website | Built and online |
 | One-sided charts have "15+" points | **Up to** 15 |
 
 ---
@@ -1668,7 +1668,7 @@ python -m scripts.demo_site     # the pages with a pretend AI: http://127.0.0.1:
 
 ### 16.3 Going online
 
-**Not done yet.** Everything is prepared:
+**Online since 27 December 2026** at <https://courtroom-production.up.railway.app>, on Railway, with the database at Neon:
 
 ```mermaid
 flowchart LR
@@ -1679,6 +1679,8 @@ flowchart LR
 ```
 
 The `Dockerfile` describes the site: Python 3.13, the exact packages from `requirements.lock`, and only the folders `debate` and `web`. Keys are typed into Railway, never into a file. `render.yaml` does the same for the host Render. [GOING_ONLINE.md](GOING_ONLINE.md) has every step.
+
+**The first trial on the live site** (27 December, "Is remote work better for new graduates?"): 26 seconds and 15 model calls, on the backup model Gemini. CON won with 85% confidence. Two of CON's five points had a page that supports them, and none of PRO's five did. So the services work from the host, and the weak spot is the same as before: points without a source.
 
 ### 16.4 Limits of free hosting
 
@@ -1954,7 +1956,7 @@ A simple calculation: at about 70 seconds for a trial, one worker finishes about
 |---|---|
 | "I trained" or "fine-tuned a model" | No model was changed |
 | "80% accurate" | 8 of 10; the range is 49% to 94% |
-| "Deployed" or "live" | It is prepared, not online |
+| "Production-ready" or "used by many" | It is online on a free trial plan, with no known users and no measurements under load |
 | "It has users" | It has none yet |
 | "Fully autonomous" | The order of steps is fixed |
 | "Searches the whole internet" | It reads a few pages for each side |
@@ -1986,7 +1988,7 @@ Agentic AI: tool-using language model agents, organised as a workflow. The field
 The source check. It went through three versions, each after a real failure: address seen, page opened, passage found.
 
 **6. Is it online?**
-Not yet. The code, tests, database and hosting file are ready, and it runs on my computer.
+Yes, at https://courtroom-production.up.railway.app, on Railway with a Postgres database at Neon. It is free hosting: one trial at a time, and a small daily allowance that all visitors share.
 
 **7. How is this different from asking a chat assistant with web search?**
 It must argue against itself, its quotations are checked by code, and it rules on each point. A chat assistant is faster. I haven't compared the two in a test.
@@ -2284,7 +2286,7 @@ A test with 100 claims. Without it I can't tell whether any other change helps.
 | **500+ tests** | 509 on a normal computer, 550 at GitHub with Postgres |
 
 - **Q: Why does it have to be atomic?** Two visitors could both see "34 left" and both start.
-- **Q: Is it deployed?** Not yet. It runs locally and is prepared for Railway and Neon.
+- **Q: Is it deployed?** Yes, on Railway, with Postgres at Neon. GitHub runs the tests and tries the image with every push.
 - **Q: 550 or 509?** The storage tests run a second time where Postgres is available.
 
 ---
@@ -2402,7 +2404,7 @@ Not used yet. Check each licence first.
 - Models: Nemotron 3.5 Super through [OpenRouter](https://openrouter.ai), Gemini 3.5 Flash Lite from [Google AI Studio](https://aistudio.google.com)
 - Search: [Tavily](https://tavily.com), [ddgs](https://pypi.org/project/ddgs/). Page reader: [Firecrawl](https://firecrawl.dev)
 - Libraries: [LangGraph and LangChain](https://docs.langchain.com), [Pydantic](https://docs.pydantic.dev), [FastAPI](https://fastapi.tiangolo.com), [SQLAlchemy](https://www.sqlalchemy.org)
-- Hosting, prepared: [Railway](https://railway.com), [Neon](https://neon.com)
+- Hosting: [Railway](https://railway.com), [Neon](https://neon.com)
 
 ### 24.5 Other documents in this repository
 
