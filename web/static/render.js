@@ -18,6 +18,11 @@ export const replace = (node, ...children) => node.replaceChildren(...real(child
 
 export const message = (text, kind = "bad") => el("p", { class: `message ${kind}`, role: kind === "bad" ? "alert" : "status" }, text);
 
+// A pasted text can be long: titles and lists show its beginning, and the trial's page can show all of it.
+export const short = (text) => ([...text].length > 160 ? `${[...text].slice(0, 150).join("").trimEnd()}\u2026` : text);
+export const topicText = (tag, text) => [el(tag, {}, short(text)),
+  short(text) !== text && el("details", { class: "full" }, el("summary", {}, "Show the full text"), el("p", {}, text))];
+
 const SIDES = { pro: "PRO", con: "CON" };
 const OUTCOMES = { stands: ["Stands", "ok"], weakened: ["Weakened", ""], refuted: ["Refuted", "dash"] };
 export const KINDS = { claim: "Claim check", decision: "Decision", open: "Open question" };
@@ -40,7 +45,8 @@ function sources(p) {
     p.verified.map((u) => source(supports(u) ? "Supports this" : p.support ? "Page read, not checked" : "Page read", u, supports(u) || !p.support ? "" : "dash")),
     related.map((s) => source("Related page", s.url, "dash")),
     p.search_only.map((u) => source("Search result only", u, "dash")),
-    !p.verified.length && !related.length && !p.search_only.length && el("span", { class: "tag dash" }, "No supporting source"),
+    p.own_text && el("span", { class: "tag dash" }, "From the pasted text"),
+    !p.verified.length && !related.length && !p.search_only.length && !p.own_text && el("span", { class: "tag dash" }, "No supporting source"),
   ].flat();
 }
 
@@ -62,7 +68,8 @@ function point(p, judged) {
       el("div", { class: "tags" },
         judged && el("span", { class: `tag ${style}` }, word),
         sources(p)),
-      (p.support || []).map(passage)));
+      (p.support || []).map(passage),
+      p.own_text && el("blockquote", { class: "note" }, `\u201c${p.own_text}\u201d `, el("span", {}, "From the pasted text, not independently checked"))));
 }
 
 function side(name, points, label, judged) {
@@ -96,7 +103,9 @@ function factChecks(r) {
 }
 
 const noPageRead = (points) => points.length > 0 && !points.some((p) => p.verified.length)
-  && message("No point is backed by a page that supports it. The facts may come from the AI's memory or from search results, so check them yourself.");
+  && message(points.some((p) => p.own_text)
+    ? "No point is backed by a web page. Quotes from the pasted text show only what that text says, so check the rest yourself."
+    : "No point is backed by a page that supports it. The facts may come from the AI's memory or from search results, so check them yourself.");
 
 const list = (items) => (items.length ? el("ul", {}, items.map((i) => el("li", {}, i))) : el("p", { class: "note" }, "None were given."));
 
@@ -119,7 +128,7 @@ export function result(debate, actions) {
     `. This is a summary of the evidence found, not proof of what is true. Quoted passages were found on their pages, but an AI judged that they fit. "Page read" only means that the page was opened.`);
   if (oneSided || !r.verdict) {
     const name = oneSided || "pro";
-    return el("div", { class: "stack" }, el("p", {}, debate.topic),
+    return el("div", { class: "stack" }, topicText("p", debate.topic),
       el("h1", {}, name === "pro" ? "The case for" : "The case against"),
       el("div", { class: "tabs" }, el("span", { class: "acts" }, actions)),
       noPageRead(r[name]), side(name, r[name], label(name), false), factChecks(r), about);
@@ -133,7 +142,7 @@ export function result(debate, actions) {
   const buttons = tabs([["Points", points], ["Rebuttals", rebuttals], ["Open questions", questions]]);
   return el("div", {},
     el("div", { class: "verdict" },
-      el("div", {}, el("p", {}, debate.topic), el("h1", {}, headline(r)), el("p", {}, r.verdict.summary)),
+      el("div", {}, topicText("p", debate.topic), el("h1", {}, headline(r)), el("p", {}, r.verdict.summary)),
       el("div", { class: "score" }, el("b", {}, `${Math.round(r.verdict.confidence * 100)}%`), "judge's confidence")),
     el("div", { class: "stack" }, noPageRead([...r.pro, ...r.con]), warnings(r)),
     el("div", { class: "tabs", role: "group", "aria-label": "Parts of the trial" }, buttons, el("span", { class: "acts" }, actions)),

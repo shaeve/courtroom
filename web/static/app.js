@@ -1,7 +1,8 @@
 // The page: which view is shown, talking to the server, and what this browser remembers.
-import { KINDS, el, message, replace, result, stages } from "./render.js";
+import { KINDS, el, message, replace, result, short, stages, topicText } from "./render.js";
 
 const $ = (id) => document.getElementById(id);
+const MAX_TOPIC = 2000;
 const POLL = 2000, SLOW = 5 * 60 * 1000;
 
 // ---- What this browser remembers. The key goes when the tab closes; the list of debates stays.
@@ -75,10 +76,18 @@ async function whileBusy(button, text, work) {
 async function startPage(mine) {
   const again = session.get("again", null) || {};
   let mode = again.mode || "both";
-  const topic = el("textarea", { class: "field", maxlength: "300", rows: "3", required: true, placeholder: "A claim, a decision or a question. For a social media post, paste its text." });
+  const topic = el("textarea", { class: "field", rows: "3", required: true, placeholder: "A claim, a decision or a question. You can also paste a longer text, such as a post." });
   topic.value = again.topic || "";
   const keep = () => session.set("again", { topic: topic.value, mode }); // a visit to Settings must not lose it
-  topic.addEventListener("input", keep);
+  const size = () => [...topic.value.trim()].length;
+  const count = el("p", { class: "note", id: "size" });
+  const measure = () => {
+    count.textContent = `${size().toLocaleString("en")} of ${MAX_TOPIC.toLocaleString("en")} characters`;
+    count.classList.toggle("over", size() > MAX_TOPIC);
+  };
+  topic.setAttribute("aria-describedby", "size");
+  topic.addEventListener("input", () => { keep(); measure(); });
+  measure();
   const answer = el("div");
   const button = el("button", { class: "go" }, "Start the trial");
   const ai = session.get("ai", null);
@@ -88,6 +97,7 @@ async function startPage(mine) {
       answer.replaceChildren();
       const words = topic.value.trim();
       if (!words) { answer.replaceChildren(message("Write a topic first.")); topic.focus(); return; }
+      if (size() > MAX_TOPIC) { answer.replaceChildren(message(`Your text is ${(size() - MAX_TOPIC).toLocaleString("en")} characters too long.`)); topic.focus(); return; }
       try {
         const { id } = await api("/api/debates", { topic: words, mode, ...(ai && { ai }) });
         session.set("again", null);
@@ -102,6 +112,7 @@ async function startPage(mine) {
     el("form", { class: "ask", onsubmit: submit, novalidate: true },
       el("h1", {}, "What should go on trial?"),
       el("label", {}, "Topic", topic),
+      count,
       choice("Type of trial", [["both", "Full trial"], ["pros", "Pros only"], ["cons", "Cons only"]], mode, (m) => { mode = m; keep(); }),
       el("div", { class: "row" }, button),
       answer,
@@ -112,7 +123,7 @@ async function startPage(mine) {
   const found = await api("/api/examples").catch(() => []);
   if (mine === view && found.length) {
     examples.append(el("h2", {}, "Read an example"), el("div", { class: "grid" }, found.map((e) => el("div", { class: "card" },
-      el("h3", {}, e.topic), el("p", {}, KINDS[e.kind] || ""), el("a", { class: "go", href: `/e/${e.id}` }, "Read trial")))));
+      el("h3", {}, short(e.topic)), el("p", {}, KINDS[e.kind] || ""), el("a", { class: "go", href: `/e/${e.id}` }, "Read trial")))));
   }
 }
 
@@ -125,7 +136,7 @@ function showResult(debate, page) {
     try { await navigator.clipboard.writeText(location.href); copy.textContent = "Link copied"; announce("Link copied"); } catch { copy.textContent = "Copy it from the address bar"; }
   } }, "Copy link");
   const actions = [copy, page !== "example" && el("a", { class: "chip", href: `/api/debates/${debate.id}/report.md`, download: "trial-report.md" }, "Download")];
-  show("saved", debate.topic, result(debate, actions));
+  show("saved", short(debate.topic), result(debate, actions));
 }
 
 async function examplePage(id, mine) {
@@ -162,7 +173,7 @@ async function debatePage(id, mine) {
       if (debate.status === "done") showResult(debate, "own");
       else {
         const why = debate.status === "interrupted" ? "The site restarted while this trial was running, so it was interrupted." : debate.message;
-        show("saved", debate.topic, el("div", { class: "ask" }, el("h1", {}, debate.topic), message(why), el("div", {}, startAgain(debate))));
+        show("saved", short(debate.topic), el("div", { class: "ask" }, topicText("h1", debate.topic), message(why), el("div", {}, startAgain(debate))));
       }
       updateStatus();
       updateBar();
@@ -174,7 +185,7 @@ async function debatePage(id, mine) {
       const latest = debate.steps.at(-1);
       if (last && latest) announce(`${debate.steps.length} steps done`);
       last = now;
-      show("saved", debate.topic, el("h1", {}, debate.topic), stages(debate), lost,
+      show("saved", short(debate.topic), topicText("h1", debate.topic), stages(debate), lost,
         slow && message("Still working. Free AI services are sometimes slow. A trial is stopped after 10 minutes.", "good"),
         el("p", { class: "note" }, "This usually takes a few minutes. You can close this page: this link will still show the result."));
     }
@@ -191,9 +202,9 @@ async function debatePage(id, mine) {
 
 async function savedPage() {
   const debates = saved.all();
-  const row = (d) => el("div", { class: "card" }, el("h3", {}, d.topic), el("p", {}, new Date(d.started).toLocaleString()),
+  const row = (d) => el("div", { class: "card" }, el("h3", {}, short(d.topic)), el("p", {}, new Date(d.started).toLocaleString()),
     el("a", { class: "go", href: `/d/${d.id}` }, "Open"),
-    el("button", { type: "button", class: "chip", "aria-label": `Remove from this list: ${d.topic}`, onclick: () => { saved.remove(d.id); route(true); } }, "Remove from this list"));
+    el("button", { type: "button", class: "chip", "aria-label": `Remove from this list: ${short(d.topic)}`, onclick: () => { saved.remove(d.id); route(true); } }, "Remove from this list"));
   show("saved", "Saved trials", el("h1", {}, "Saved trials"),
     el("p", { class: "note" }, "Trials started in this browser. The site deletes every trial after 30 days, so download the ones you want to keep."),
     debates.length ? el("div", { class: "grid" }, debates.map(row)) : el("p", {}, "Nothing here yet. ", el("a", { href: "/" }, "Start a trial")));
@@ -286,7 +297,7 @@ async function guidePage() {
     el("p", {}, "Courtroom puts a claim, a decision or a question on trial. Two AI researchers argue opposite sides with evidence from the web, and an AI judge rules on every point."),
     el("h2", {}, "Start a trial"),
     steps(
-      "Open New and write your topic in one or two sentences. For a rumour or a social media post, paste its text.",
+      "Open New and write your topic in one or two sentences, or paste a longer text of up to 2,000 characters, such as a social media post. In a long text, say clearly what you want judged.",
       "Choose Full trial for both sides and a judge. Pros only and Cons only give you one side's list, without a judge.",
       "Press Start the trial. It usually takes a few minutes, and only one trial runs at a time.",
       "You can close the page. The trial goes on, and you find it under Saved in the same browser."),
@@ -316,6 +327,7 @@ async function guidePage() {
       ["Related page", "the page is about something similar, but does not prove the point."],
       ["Page read, not checked", "the page was opened, but the check for this link did not work."],
       ["Search result only", "the page was never opened."],
+      ["From the pasted text", "the sentence is in the text that was put on trial, word for word. Nobody checked whether it is true. A pasted claim is never quoted as support for itself."],
       ["No supporting source", "nothing backs this point, so treat it as an opinion."]),
     el("h2", {}, "Use your own AI"),
     el("p", {}, "The site works for free without any setup, but only a limited number of free trials a day are possible. To go on after that, or to choose the AI yourself:"),
@@ -364,7 +376,7 @@ async function checkRunning() {
   const debate = await api(`/api/debates/${running.id}`).catch(() => null);
   if (!debate || debate.status === "running") return;
   saved.add({ ...running, running: false });
-  $("bar").replaceChildren(el("div", {}, el("b", {}, running.topic), debate.status === "done" ? "Your trial is finished" : "Your trial stopped"),
+  $("bar").replaceChildren(el("div", {}, el("b", {}, short(running.topic)), debate.status === "done" ? "Your trial is finished" : "Your trial stopped"),
     el("a", { class: "chip", href: `/d/${running.id}` }, "Open"));
   announce("Your trial has ended.");
   updateStatus();
@@ -374,7 +386,7 @@ function updateBar() {
   const bar = $("bar");
   const running = runningDebate();
   bar.hidden = !running || location.pathname === `/d/${running.id}` && !location.hash;
-  if (!bar.hidden) bar.replaceChildren(el("div", {}, el("b", {}, running.topic), "Your trial is running"), el("a", { class: "chip", href: `/d/${running.id}` }, "Watch"));
+  if (!bar.hidden) bar.replaceChildren(el("div", {}, el("b", {}, short(running.topic)), "Your trial is running"), el("a", { class: "chip", href: `/d/${running.id}` }, "Watch"));
 }
 
 // Links inside the site change the view without loading the page again.

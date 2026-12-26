@@ -89,7 +89,7 @@ def _result(state: DebateState, run_result: RunResult, calls: int) -> dict[str, 
         ruling = next((r for r in rulings if r.side == side and r.title == p.title), None)
         return {"title": p.title, "detail": p.detail, "evidence": p.evidence, "strength": p.strength,
                 "verified": p.source_urls, "search_only": p.search_only_urls,
-                "support": [s.model_dump() for s in p.support],
+                "support": [s.model_dump() for s in p.support], "own_text": p.own_text,
                 "ruling": ruling and {"outcome": ruling.outcome, "weight": ruling.weight, "reason": ruling.reason}}
 
     turns = sorted(state.get("transcript") or [], key=lambda t: (t.round, t.side))

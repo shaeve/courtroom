@@ -142,6 +142,7 @@ This is the full report on the project: the problem, the ideas behind it, how ev
    - [19.4 Many live users](#194-many-live-users)
    - [19.5 Running it in production](#195-running-it-in-production)
    - [19.6 A realistic order](#196-a-realistic-order)
+   - [19.7 New use cases](#197-new-use-cases)
 - [20. Methods glossary](#20-methods-glossary)
    - [20.1 The agents](#201-the-agents)
    - [20.2 Evidence and judging](#202-evidence-and-judging)
@@ -194,7 +195,7 @@ This is the full report on the project: the problem, the ideas behind it, how ev
 | Model calls for each of those ten trials | 9 to 19, 16 on average | Counted by the program |
 | Time for each | 28 to 103 seconds, about 70 on average | Depends on how busy the free service is |
 | Links kept as support in four other trials, each passage compared with its point | 10 of 11 clearly support it | A small sample, judged by an AI assistant and not by a person |
-| Automatic tests | 509 on Windows; 550 where a real Postgres is available, as on GitHub | They test the program, not whether verdicts are true |
+| Automatic tests | 536 on Windows; 577 where a real Postgres is available, as on GitHub | They test the program, not whether verdicts are true |
 
 ### 1.3 The 30-second explanation
 
@@ -261,6 +262,7 @@ Wrong beliefs about health, money or law can do real harm, and a confident wrong
 - Three kinds of topic: a **claim** (true or false), a **decision**, an **open question**.
 - Three modes: full trial, only the reasons for, only the reasons against.
 - A website, a command line, and an entry point for a LangGraph server.
+- Reviews of your own text, up to 2,000 characters, with quotes from it.
 - Five AI services to choose from, and a different model for each agent if you want.
 
 ### 2.5 What it does not do
@@ -515,6 +517,15 @@ The backup was chosen the same way on 26 December:
 
 - **Strength:** an invented quotation cannot survive. **Weakness:** whether the passage *fits* is still a model's opinion.
 - **Alternatives:** a natural-language-inference model, trained to say whether one text supports another. It would be a second model to host. Or fuzzy matching, which accepts small differences, but then "is" and "is not" can look almost the same.
+
+#### Quotes from a pasted text (`own_quotes`)
+
+- **What:** if someone pastes a text of more than 300 characters and asks for an opinion on it, such as a project description, each point shows the sentence of that text it relies on.
+- **Why:** no web page describes a stranger's project, so every such point was marked as unverified, even when it used a real fact from the text.
+- **How:** the text is added as the last page of the same check, so it costs no extra AI call. Code finds the quote word for word, as for web pages.
+- **What a quote is worth:** it proves what the text says, not that it is true. It is never counted as a source, and the judge is told that it is not enough for general statements such as what employers want.
+- **A rumour cannot back itself:** for a claim, nothing is quoted. This depends on the moderator model calling it a claim.
+- **First two real trials** (27 December, Gemini 3.5 Flash Lite): a project description gave 6 quotes for 10 points, all exact and fitting. A pasted rumour about lemon water and cancer gave none, and was rated false. Two trials are not a measurement.
 
 #### Majority tally (`compute_tally`)
 
@@ -1150,7 +1161,7 @@ The judge also said CON, so there is no warning. Final answer: **false, 95% conf
 
 | Question | Measured? | How |
 |---|---|---|
-| Does the program do what the code promises? | Yes | 509 automatic tests |
+| Does the program do what the code promises? | Yes | 536 automatic tests |
 | Is the verdict right for claims with a known answer? | A little | Ten claims, one model |
 | Does research help? | A little | The same claims without research |
 | Does a kept link support its point? | A little | 11 links in four trials, judged by an AI assistant |
@@ -1359,7 +1370,7 @@ On five rumours, Tavily found pages on 1 to 5 fact-checking sites for each. Duck
 | The whole sentence is shown | Half a sentence can say the opposite |
 | One trial at a time | Free models allow about 20 calls a minute; two trials would slow each other down |
 | A visitor's key stays in the browser tab | The safest key is one that is never stored |
-| Topics are limited to 300 characters | Enough for a rumour, and it keeps requests small |
+| Topics are limited to 2,000 characters | Enough for a pasted post or project description. A text over 300 characters also goes in full to both sides and the judge, because one sentence cannot hold it |
 | No JavaScript framework | About 680 lines in total do not need one, and nothing has to be built |
 | Exact package versions in `requirements.lock` | The host installs what was tested |
 
@@ -1471,7 +1482,7 @@ Each has the same shape: what was seen, how it was looked into, the cause, the f
 | Cost control | Tool limits | Also a hard limit on model calls, and a daily limit |
 | Busy model | The run failed | Waits, retries, backup model |
 | Use | Command line | Website, command line, LangGraph server |
-| Tests | 23 | 509 |
+| Tests | 23 | 536 |
 | Accuracy | Not measured | 8 of 10, small test |
 
 ### 13.3 Tests over time
@@ -1485,6 +1496,7 @@ Each has the same shape: what was seen, how it was looked into, the cause, the f
 | 26 Dec, 16:04 | 433 |
 | 26 Dec, 21:22 | 492 |
 | 26 Dec, 22:23 | 507 |
+| 27 Dec, after quotes from pasted texts | 536 |
 
 More tests do not mean a better product. They mean that more promises are checked after every change.
 
@@ -1493,7 +1505,7 @@ More tests do not mean a better product. They mean that more promises are checke
 | The first guide said | Now |
 |---|---|
 | The project is called DebateGraph | Courtroom |
-| 23 tests | 509 |
+| 23 tests | 536 |
 | Never run with a real model or the live web | Run many times, on two free models |
 | The default is a Claude model | A free Nemotron model, with Gemini as backup |
 | "Verified" means that the address appeared in a tool's output | The page was opened, and a supporting passage is on it |
@@ -1518,8 +1530,8 @@ For the AI services, the real client libraries talk to a small pretend server on
 
 | Area | Tests |
 |---|---|
-| Web API | 59 |
-| Pages that support their points | 59 |
+| Web API and long topics | 68 |
+| Pages and quotes that support their points | 77 |
 | Choice of AI service and key | 56 |
 | Call limit, retries and backup model | 28 |
 | Search and page reading | 27 |
@@ -1536,9 +1548,9 @@ For the AI services, the real client libraries talk to a small pretend server on
 | A model for each agent, 10; safe for visitors, 10 | 20 |
 | Structured output, 5; model check, 5 | 10 |
 | Full flow, agent loop, one-sided modes, human review, tally, HTML | 12 |
-| **Total** | **509** |
+| **Total** | **536** |
 
-These come from 319 test functions in 25 files; many run with several inputs (**parametrised tests**). Where a real Postgres is available, the storage tests run a second time on it, which gives 548. GitHub Actions does this for every push. Each test is listed in [TEST_REPORT.md](TEST_REPORT.md).
+These come from 343 test functions in 27 files; many run with several inputs (**parametrised tests**). Where a real Postgres is available, the storage tests run a second time on it, which gives 577. GitHub Actions does this for every push. Each test is listed in [TEST_REPORT.md](TEST_REPORT.md).
 
 ### 14.3 Three tests worth describing in an interview
 
@@ -1618,6 +1630,7 @@ The style follows a reference picture that I chose: a cream page, thin black lin
 | Related page | About something similar, but no proof |
 | Page read, not checked | Opened, but the check did not work |
 | Search result only | Never opened |
+| From the pasted text | The sentence is in the text on trial; nobody checked whether it is true |
 | No supporting source | Treat this point as an opinion |
 
 **Good topics are exact.** "Rs 2,000 notes are still legal tender in India" works. "Is this true?" does not.
@@ -1775,6 +1788,7 @@ These companies change their free plans often. The numbers were checked on 25 an
 | Confidence is too high | 95% is not 95% |
 | Sources are not ranked | A shop's blog can count like a medical journal |
 | Whether a passage fits is a model's opinion | Read it yourself |
+| Nobody checks a pasted text | A quote from it shows what was written, not that it is true |
 | The judge is usually the same model as the debaters | It may like its own style. Set `DEBATE_JUDGE_MODEL` |
 | Only the first 8,000 characters of a page are read | Evidence further down is missed |
 | Links inside rebuttals are not checked | Trust the lists more than the rebuttals |
@@ -1890,6 +1904,20 @@ A simple calculation: at about 70 seconds for a trial, one worker finishes about
 | Then | Rank sources; time limit for pages | Biggest visible weaknesses |
 | Later | Queue, workers, saved checkpoints | Only when people really wait |
 | Last | A small trained link checker | Needs labelled data |
+
+### 19.7 New use cases
+
+Reviewing your own text already works (section 4.5). These do not exist yet:
+
+| Use case | Example | What it needs | Effort |
+|---|---|---|---|
+| **Compare two options** | "Job A or job B?" | Two propositions, the same criteria for both, a judge's table | Medium |
+| **Check a link** | The address of an article | Read the page, find its main claim, try that | Medium |
+| **Hindi and other languages** | A forwarded message in Hindi | Searches in both languages, test claims in Hindi | Medium |
+| **Upload a PDF** | A report or a paper | Reading files safely, choosing the parts that matter | Larger |
+| **Browser button or WhatsApp bot** | Check a claim where you see it | An extension, or a WhatsApp business account | Largest |
+
+All of them work with the same free model. A better model would help too, but the system around it already matters: in the ten-claims test, the same model got 6 right alone and 8 right inside Courtroom.
 
 ---
 
@@ -2124,7 +2152,7 @@ People would compare two answers without knowing which system wrote them, and ra
 ### Engineering
 
 **48. How do you test it without a real model?**
-A pretend chat model with fixed answers, inside the real graph. 509 tests, no key and no internet.
+A pretend chat model with fixed answers, inside the real graph. 536 tests, no key and no internet.
 
 **49. What do your tests not show?**
 Whether verdicts are right, and how it behaves under many users.
@@ -2283,11 +2311,11 @@ A test with 100 claims. Without it I can't tell whether any other change helps.
 | **Provider failover** | New trials move from OpenRouter to Gemini when the free calls are gone |
 | **SSRF defence** | The server refuses internal addresses |
 | **Prompt-injection defence** | Web text is marked as data, and tools are harmless |
-| **500+ tests** | 509 on a normal computer, 550 at GitHub with Postgres |
+| **500+ tests** | 536 on a normal computer, 577 at GitHub with Postgres |
 
 - **Q: Why does it have to be atomic?** Two visitors could both see "34 left" and both start.
 - **Q: Is it deployed?** Yes, on Railway, with Postgres at Neon. GitHub runs the tests and tries the image with every push.
-- **Q: 550 or 509?** The storage tests run a second time where Postgres is available.
+- **Q: 577 or 536?** The storage tests run a second time where Postgres is available.
 
 ---
 

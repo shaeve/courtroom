@@ -43,7 +43,7 @@ from debate.config import DEPTHS, DETAILED_CHART_MIN_POINTS, ROLES, get_llms, ge
 from debate.schemas import DebatePlan, GateDecision, LinkChecks, Point, PointList, Turn, Verdict, match_rulings
 from debate.retry import Stopped
 from debate.state import DebateInput, DebateState
-from debate.support import apply_checks
+from debate.support import apply_checks, own_quotes
 from debate.tools import ALL_TOOLS, _untrusted
 from debate.usage import CallLimitReached
 
@@ -61,6 +61,9 @@ def default_checkpointer() -> MemorySaver:
     return MemorySaver(serde=JsonPlusSerializer(allowed_msgpack_modules=CHECKPOINT_TYPES))
 
 
+LONG_INPUT = 300  # characters; a longer input is also passed on in full, because one sentence cannot hold it
+MAX_TOPIC = 2000
+OWN_TEXT = "THE USER'S OWN TEXT"  # stands where a web page has its address
 NO_REBUTTAL = "(The model returned no rebuttal.)"
 SIDE_LABEL = {"pro": "pro_label", "con": "con_label"}
 SIDE_QUERIES = {"pro": "pro_queries", "con": "con_queries"}
@@ -72,7 +75,16 @@ def _plan_block(state: DebateState) -> str:
     return (
         f"Topic type: {plan.kind}\nProposition: {plan.proposition}\n"
         f"PRO argues: {plan.pro_label}\nCON argues: {plan.con_label}\nCriteria:\n{criteria}"
+        + _full_text_block(state["question"])
     )
+
+
+def _full_text_block(question: str) -> str:
+    """A longer input in full, for everyone who argues or judges. A short one is already covered by the proposition."""
+    if len(question) <= LONG_INPUT:
+        return ""
+    text = question if len(question) <= MAX_TOPIC else question[:MAX_TOPIC] + " (cut off here)"
+    return f"\n\n{prompts.FULL_TEXT}\n{_untrusted(text)}"
 
 
 def _stops_the_other_side(node):
@@ -114,9 +126,12 @@ def _page_text(url: str, texts: dict[str, str]) -> str:
     return exact.get(url.strip().rstrip("/")) or {_norm(known): text for known, text in exact.items()}.get(_norm(url), "")
 
 
-def _check_request(points: list[Point], urls: list[str], pages: dict[str, str]) -> str:
-    """The points with the numbers of the pages they cite, then those pages."""
-    cited = {n: ", ".join(str(urls.index(u) + 1) for u in p.source_urls if u in urls) for n, p in enumerate(points, 1)}
+def _check_request(points: list[Point], urls: list[str], pages: dict[str, str], own: str = "") -> str:
+    """The points with the numbers of the pages they cite, then those pages. The user's own text is the last page, for every point."""
+    last = [str(len(urls) + 1)] if own else []
+    cited = {n: ", ".join([str(urls.index(u) + 1) for u in p.source_urls if u in urls] + last) for n, p in enumerate(points, 1)}
+    if own:
+        urls, pages = [*urls, OWN_TEXT], pages | {OWN_TEXT: own}
     claims = "\n\n".join(f"POINT {n} (cites page {cited[n]}): {p.title}\n{p.detail}\nEvidence: {p.evidence}"
                          for n, p in enumerate(points, 1) if cited[n])
     fake = re.compile(r"^\s*(?=(?:END OF )?PAGE \d|POINT \d)", re.I | re.M)  # a page must not look like several
@@ -141,6 +156,8 @@ def _format_points(points: list[Point]) -> str:
             src += f"\n   SEARCH-ONLY sources (seen in results, page NOT read): {', '.join(p.search_only_urls)}"
         if p.support:
             src += "\n   Passages:\n" + _untrusted("\n".join(f"{s.url}: {s.passage}" for s in p.support))
+        if p.own_text:
+            src += "\n   THE USER'S TEXT SAYS (not independently checked):\n" + _untrusted(p.own_text)
         out.append(f"{i}. {p.title} [strength {p.strength}/10]\n   {p.detail}\n   Evidence: {p.evidence}\n   {src}")
     return "\n".join(out)
 
@@ -186,9 +203,10 @@ def build_graph(
     # ---- nodes -----------------------------------------------------------------
 
     def frame(state: DebateState, config: RunnableConfig):
+        question = state["question"]
+        system = prompts.MODERATOR_FRAME + (f"\n\n{prompts.FRAME_LONG}" if len(question) > LONG_INPUT else "")
         plan = ask_structured(
-            llms["moderator"], DebatePlan,
-            [SystemMessage(content=prompts.MODERATOR_FRAME), HumanMessage(content=state["question"])], config
+            llms["moderator"], DebatePlan, [SystemMessage(content=system), HumanMessage(content=question)], config
         )
         update = {"plan": plan, "round": 0, "plan_approved": not human_review, "focus": "", "fact_checks": []}
         # Clear whatever an earlier debate on this thread left behind (None resets the additive keys).
@@ -212,24 +230,29 @@ def build_graph(
     def fact_check(state: DebateState):
         return {"fact_checks": fact_checker(state["plan"].proposition)}
 
-    def check_links(side: str, points: list[Point], texts: dict[str, str], config: RunnableConfig) -> list[Point]:
-        """Keep only the links whose page supports the point. By the moderator, because the side chose the links itself."""
+    def check_links(side: str, points: list[Point], texts: dict[str, str], own: str, config: RunnableConfig) -> list[Point]:
+        """Keep only the links whose page supports the point, and find quotes from the user's own text.
+
+        By the moderator, because the side chose the links itself.
+        """
         first: dict[str, str] = {}  # one spelling for each address
-        points = [p.model_copy(update={"source_urls": list(dict.fromkeys(first.setdefault(u.strip().rstrip("/"), u) for u in p.source_urls))})
+        # What the model says about support or quotes itself counts for nothing.
+        points = [p.model_copy(update={"support": [], "own_text": "", "source_urls": list(dict.fromkeys(first.setdefault(u.strip().rstrip("/"), u) for u in p.source_urls))})
                   for p in points]
         pages = {url: text for url in first.values() if (text := _page_text(url, texts))}
         urls = list(pages)
-        if not urls:
+        if not points or not (urls or own):
             return points
+        system = prompts.CHECK_LINKS + (f"\n\n{prompts.CHECK_OWN_TEXT}" if own else "")
         try:
             checks = ask_structured(llms["moderator"], LinkChecks, [
-                SystemMessage(content=prompts.CHECK_LINKS), HumanMessage(content=_check_request(points, urls, pages))], config)
+                SystemMessage(content=system), HumanMessage(content=_check_request(points, urls, pages, own))], config)
         except (Stopped, CallLimitReached):
             raise
         except Exception as exc:  # noqa: BLE001 - the debate is worth more than the check, and the links say "not checked"
             log.warning("The links of %s could not be checked: %s", side.upper(), type(exc).__name__)
             return points
-        return apply_checks(points, urls, pages, checks)
+        return own_quotes(apply_checks(points, urls, pages, checks), checks, len(urls) + 1, own)
 
     def make_research_node(side: str):
         def research(state: DebateState, config: RunnableConfig):
@@ -274,7 +297,9 @@ def build_graph(
                 else:
                     log.warning("%s opened %d pages, but no point links to one.", side.upper(), len(pages))
             points = sorted(points, key=lambda p: -p.strength)[:n_points]
-            points = check_links(side, points, {c["url"]: c["text"] for c in checks if c["text"]} | run.texts, config)
+            # A claim is never quoted: a pasted rumour would seem to support itself.
+            own = state["question"][:MAX_TOPIC] if plan.kind != "claim" and len(state["question"]) > LONG_INPUT else ""
+            points = check_links(side, points, {c["url"]: c["text"] for c in checks if c["text"]} | run.texts, own, config)
             return {f"{side}_points": points, "tool_calls_total": run.tool_calls}
 
         return research
@@ -334,9 +359,12 @@ def build_graph(
             + _fact_check_block(state.get("fact_checks") or [])
         )
 
+        quoted = any(p.own_text for p in state.get("pro_points", []) + state.get("con_points", []))
+        system = prompts.JUDGE + (f"\n\n{prompts.JUDGE_OWN_TEXT}" if quoted else "")
+
         def rule(text: str) -> Verdict:
             verdict = ask_structured(
-                llms["judge"], Verdict, [SystemMessage(content=prompts.JUDGE), HumanMessage(content=text)], config
+                llms["judge"], Verdict, [SystemMessage(content=system), HumanMessage(content=text)], config
             )
             _, _, unruled = match_rulings(verdict, state.get("pro_points", []), state.get("con_points", []))
             return verdict.model_copy(update={"unruled_points": unruled})

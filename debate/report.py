@@ -39,6 +39,8 @@ def _points_table(points: list[Point]) -> str:
             sources += "<br>related page: " + ", ".join(_link(n, u) for n, u in enumerate(related, 1))
         if p.search_only_urls:
             sources += "<br>search only: " + ", ".join(_link(n, u) for n, u in enumerate(p.search_only_urls, 1))
+        if p.own_text:
+            sources += f"<br>from the pasted text, not independently checked: \u201c{_cell(p.own_text)}\u201d"
         rows.append(f"| {i} | **{_cell(p.title)}** | {_cell(p.detail)} | {_cell(p.evidence)} | {p.strength}/10 | {sources} |")
     return "\n".join(rows) + "\n"
 
@@ -46,6 +48,9 @@ def _points_table(points: list[Point]) -> str:
 def _no_page_read(points: list[Point]) -> str:
     if not points or any(p.source_urls for p in points):
         return ""
+    if any(p.own_text for p in points):
+        return ("> **Warning: No point is backed by a web page.** Quotes from the pasted text show only what that text says. "
+                "Check the rest yourself.\n")
     return ("> **Warning: No point is backed by a page that supports it.** The facts below may come from the AI's memory or from "
             "search results. Check them yourself.\n")
 
@@ -67,7 +72,7 @@ def render_markdown(state: DebateState) -> str:
     plan, mode = state["plan"], state.get("mode", "both")
     out = [
         "# Trial report\n",
-        f"**Input:** {_text(state['question'])}\n",
+        "**Input:** " + "<br>".join(_text(line) for line in state["question"].splitlines()) + "\n",  # one paragraph: no headings
         f"**Type:** {plan.kind} &nbsp;|&nbsp; **Proposition:** {_text(plan.proposition)}\n",
     ]
 

@@ -109,3 +109,21 @@ def apply_checks(points: list[Point], urls: list[str], pages: dict[str, str], ch
                     break
         result.append(point.model_copy(update={"source_urls": kept, "support": support}))
     return result
+
+
+_BULLET = r"(?:[*\u2022\u25aa\u25e6\u2013-]|\d{1,2}[.)])[ \t]+"
+
+
+def own_quotes(points: list[Point], checks: LinkChecks, page: int, text: str) -> list[Point]:
+    """Give each point the sentence of the user's own text it relies on. The text was number `page` in the request.
+
+    A new bullet ends a sentence. Another line break does not: text copied from a PDF breaks anywhere, and half a sentence
+    can say the opposite.
+    """
+    spaced = re.sub(rf"\n(?=[ \t]*{_BULLET})", "\n\n", text) + "\n"  # the last sentence needs an end too
+    quotes: dict[int, str] = {}
+    for check in checks.checks:
+        if check.page == page and check.fit == "direct" and check.point not in quotes:
+            if found := find_passage(check.passage, spaced):
+                quotes[check.point] = re.sub(rf"^{_BULLET}", "", found)
+    return [p.model_copy(update={"own_text": quotes.get(n, "")}) for n, p in enumerate(points, 1)]

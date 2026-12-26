@@ -11,6 +11,7 @@
 - **Two independent researchers.** A PRO and a CON agent each search the web, read pages and list their points. They cannot see each other's work until both are done.
 - **Rebuttals and a judge.** Each side answers the other. The judge marks every point as *stands*, *weakened* or *refuted*, and names the side with the stronger case.
 - **Sources you can check.** A link counts only if the page was really opened and a quoted passage is on it, word for word.
+- **Reviews your own text.** Paste up to 2,000 characters, such as a project description, and each point shows the sentence it relies on. That is a quote, not proof, and a pasted rumour never backs itself.
 - **Known rumours are looked up first** on 12 fact-checking and news sites.
 - **Honest about doubt.** "Unverifiable" and "tie" are allowed answers. Missing sources, skipped points and a recount that disagrees with the judge are shown.
 - **Free by default**, with your own choice of AI service, model and key, also for each agent.

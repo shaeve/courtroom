@@ -473,6 +473,8 @@ URLs are compared after trimming, removing a trailing `/` and lowercasing. A poi
 
 **Then the support check** (`check_links` in `graph.py`, `debate/support.py`): the moderator model gets the points and the cited pages, and copies one passage for each link, saying whether it fits directly, is only related, or is missing. `find_passage` looks the passage up on the page, word for word. "Direct" stays verified and shows the page's whole sentence; "related" is listed apart; anything else loses its link. If the check fails, the links stay and are labelled "not checked".
 
+**Quotes from a pasted text** (`own_quotes`): for a decision or open question of more than 300 characters, the text itself is the last page of this check. A sentence found there is stored in `Point.own_text`, apart from the sources, and labelled "not independently checked". A claim is never quoted, so a rumour cannot back itself.
+
 Know the limit: code proves that the passage is on the page. That it fits the point is still a model's judgement. (Section 6.3.)
 
 ### `ask_structured(llm, schema, messages, config)`

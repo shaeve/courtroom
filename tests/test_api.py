@@ -64,7 +64,7 @@ def test_anyone_can_start_a_debate(site):
 
 
 @pytest.mark.parametrize("changes", [
-    {"topic": ""}, {"topic": "   "}, {"topic": "x" * 301}, {"mode": "all"}, {"depth": "deep"}, {"max_rounds": 9},
+    {"topic": ""}, {"topic": "   "}, {"topic": "x" * 2001}, {"mode": "all"}, {"depth": "deep"}, {"max_rounds": 9},
     {"ai": AI | {"source": "nowhere"}}, {"ai": AI | {"key": ""}}, {"ai": AI | {"model": ""}}, {"ai": AI | {"roles": {"boss": "x"}}},
     {"ai": AI | {"key": "line\nbreak"}}, {"ai": AI | {"key": "k\u00e9y-123456"}}, {"ai": AI | {"answer_format": "odd"}}])
 def test_bad_input_is_refused_without_repeating_it(site, changes):
@@ -141,6 +141,17 @@ def test_the_model_check_uses_only_the_visitors_key(site, monkeypatch):
     reply = site.post("/api/check", json={"ai": AI}).json()
     assert reply == {"ok": True, "answer_format": "json_schema", "calls": 3, "errors": ["no"]}
     assert seen == [("groq:some/model", None, KEY)]
+
+
+def test_a_long_topic_is_accepted_whole(site):
+    text = ("word " * 400).strip()
+    assert _start(site, topic=text).status_code == 201 and site.jobs.requests[0].topic == text
+
+
+def test_a_long_topic_keeps_its_lines(site):
+    text = "My  project \r\n\n\n\n* one\n*   two\n" + "word " * 80
+    assert _start(site, topic=text).status_code == 201
+    assert site.jobs.requests[0].topic == "My project\n\n* one\n* two\n" + ("word " * 80).strip()
 
 
 @pytest.mark.parametrize("size, status", [(9_000, 422), (11_000, 413)])

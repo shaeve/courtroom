@@ -21,6 +21,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from debate.config import get_llms
+from debate.graph import LONG_INPUT, MAX_TOPIC
 from debate.model_check import check_model
 from debate.providers import SOURCES
 from web.jobs import USED_UP, Ai, Busy, DebateRequest, Jobs, NoCallsLeft, calls_needed
@@ -32,13 +33,13 @@ log = logging.getLogger("web")
 mimetypes.add_type("text/javascript", ".js")  # Windows may say text/plain, which browsers refuse to run
 CHECK_SECONDS = 75
 MESSAGES = {
-    "topic": "Write a topic of 1 to 300 characters.",
+    "topic": f"Write a topic of 1 to {MAX_TOPIC:,} characters.",
     "ai": "Check the AI settings: a source, a model name and an API key are needed.",
 }
 PASTE_TEXT = "Instagram posts can't be opened from here. Paste the text of the post instead."
 _INSTAGRAM_LINK = re.compile(r"(https?://)?(www\.)?(instagram\.com|instagr\.am)/\S*", re.IGNORECASE)
 
-Topic = Annotated[str, StringConstraints(max_length=300)]
+Topic = Annotated[str, StringConstraints(max_length=MAX_TOPIC)]
 ModelName = Annotated[str, StringConstraints(pattern=r"^[!-~]{1,200}$")]  # printable, no spaces
 Key = Annotated[str, StringConstraints(pattern=r"^[!-~]{8,400}$")]
 
@@ -121,6 +122,9 @@ def create_app(store: Store, jobs: Jobs) -> FastAPI:
     @app.post("/api/debates", status_code=201)
     def start(new: NewDebate) -> dict[str, str]:
         topic = " ".join(new.topic.split())
+        if len(topic) > LONG_INPUT:  # lines and bullets matter in a longer text
+            lines = "\n".join(" ".join(line.split()) for line in new.topic.strip().splitlines())
+            topic = re.sub(r"\n{3,}", "\n\n", lines)
         if not topic:
             raise HTTPException(422, MESSAGES["topic"])
         if _INSTAGRAM_LINK.fullmatch(topic):

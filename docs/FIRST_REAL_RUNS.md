@@ -182,6 +182,19 @@ Since this day one more model call names a passage for every link. Code looks th
 - **PRO: 0 of 5 points have a page that supports them. CON: 2 of 5**, both from one article about research by the New York Fed. The report shows which points have no source.
 - Search, page reading, the AI service and the database all worked from the host. OpenRouter's model has not yet been tried there.
 
+## Quotes from a pasted text (27 December)
+
+Two trials on this computer with `gemini-3.5-flash-lite`, quick depth, one round. The limits were fixed before: every quote exact and fitting, none for the rumour, at most 34 calls.
+
+| Pasted text | Seconds | Calls | Points | Quotes from the text | Result |
+|---|---|---|---|---|---|
+| A project description: good for a beginner's profile? | 33 | 14 | 10 | 6 | PRO, 65% |
+| A forwarded message: hot lemon water kills cancer cells | 37 | 11 | 8 | 0 | False, 100% |
+
+- All 6 quotes are in the text word for word (checked by code). Read by hand, 5 state exactly what their point uses. The sixth, under a CON point, shows the fine-tuning it criticises, but not its guess that this took weeks.
+- 2 of the 10 project points also had a web page that supports them. One of those passages begins in the middle of a page's list.
+- The report gave the project a claim rating ("mostly true"), which only claims should have. The website does not show it.
+
 ## Bugs found and fixed
 
 | Found | Fix |

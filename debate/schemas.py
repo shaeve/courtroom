@@ -49,6 +49,8 @@ class Point(BaseModel):
     search_only_urls: SkipJsonSchema[list[str]] = Field(default_factory=list)
     # Filled in by debate/support.py. A link in source_urls that has no entry here was read but not checked.
     support: SkipJsonSchema[list[Support]] = Field(default_factory=list)
+    # The sentence of the user's own long text that the point relies on, found by code. It is never proof.
+    own_text: SkipJsonSchema[str] = ""
     strength: int = Field(ge=1, le=10, description="How strong the point is, honestly rated by its author.")
 
 
