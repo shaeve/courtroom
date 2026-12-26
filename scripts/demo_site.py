@@ -1,6 +1,6 @@
 """The real website with a pretend AI: for looking at the pages without using any AI or search calls.
 
-    python -m scripts.demo_site        then open http://127.0.0.1:8123 with the code "sample-code"
+    python -m scripts.demo_site        then open http://127.0.0.1:8123
 
 Everything it shows is a sample. Put "fail", "slow" or "hostile" in the topic to see those cases.
 """

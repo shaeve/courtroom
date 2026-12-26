@@ -178,10 +178,10 @@ Since this day one more model call names a passage for every link. Code looks th
 
 | Found | Fix |
 |---|---|
-| A ruling titled "title: detail" was not matched to its point | Commit `217a4e4` |
-| "Provider returned error" hid the real reason | Commit `217a4e4` |
-| Every tool use went on searching, so no page was read | Commit `7ef9c80` |
-| Links to opened pages were lost between the report and the points | Commits `02e2e99` and `1406863` |
+| A ruling titled "title: detail" was not matched to its point | That form is accepted now |
+| "Provider returned error" hid the real reason | The reason inside the reply is shown |
+| Every tool use went on searching, so no page was read | At most half of the tools may be searches |
+| Links to opened pages were lost between the report and the points | The model gets the list of opened pages, and is asked once more |
 
 ## Still to do in stage 1
 Repeat the complete debate with the fixed links, then make the final decision for stage 1.

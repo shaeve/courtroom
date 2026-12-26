@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DebateGraph mockup</title>
+<style>
+:root{--sand:#e8dac6;--cream:#feecd3;--ink:#17130f;--orange:#fa7330;--yellow:#f3da3b;--soft:#6b5d4d;
+--mono:"DM Mono","Cascadia Mono",Consolas,ui-monospace,Menlo,monospace;--sans:"DM Sans","Segoe UI",system-ui,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--sand);color:var(--ink);font:14px/1.5 var(--mono);padding:28px}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:1px solid var(--ink)}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+h1,h2,h3{font-family:var(--sans);font-weight:600;line-height:1.25;margin:0;text-wrap:balance}
+p{margin:0}
+.app{max-width:1240px;min-height:calc(100vh - 56px);margin:auto;background:var(--cream);border:1px solid var(--ink);display:grid;grid-template-columns:92px 1fr}
+nav{border-right:1px solid var(--ink);display:flex;flex-direction:column;align-items:stretch;padding:18px 0;gap:6px}
+.logo{display:grid;place-items:center;margin-bottom:18px}
+nav button{border:0;padding:10px 4px;display:grid;justify-items:center;gap:5px;font-size:12px}
+nav button:last-child{margin-top:auto}
+nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6}
+nav [aria-current=page]{color:#b43f05;font-weight:700}
+.main{display:flex;flex-direction:column;min-width:0}
+header{background:var(--yellow);border-bottom:1px solid var(--ink);display:flex;justify-content:space-between;align-items:stretch;min-height:76px}
+header .name{padding:0 24px;display:grid;align-content:center;font:600 20px var(--sans)}
+.left{background:var(--cream);border-left:1px solid var(--ink);padding:0 24px;display:grid;align-content:center}
+.left b{font:600 16px var(--sans)}.left span{font-size:12px}
+section{padding:28px 24px;display:none;flex:1}
+section.on{display:block}
+.field{display:block;width:100%;background:var(--cream);border:1px solid var(--ink);padding:14px}
+.ask{max-width:760px;display:grid;gap:18px}
+.ask h1{font-size:32px}
+label{display:grid;gap:6px;font-size:13px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+.chip{padding:8px 14px;background:var(--cream)}
+.chip[aria-pressed=true],.chip[aria-selected=true]{background:var(--orange);font-weight:700}
+.go{background:var(--orange);padding:14px 28px;font-weight:700}
+.go:hover{background:#ff8a4d}
+.note{color:var(--soft);font-size:13px;max-width:70ch}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:24px;margin-top:14px}
+.card{border-bottom:1px solid var(--ink);padding-bottom:16px;display:grid;gap:10px;align-content:start}
+.card h3{font-size:17px}.card .go{padding:11px;width:100%}
+h2{font-size:20px;margin-top:36px}
+.verdict{border:1px solid var(--ink);display:grid;grid-template-columns:1fr auto;margin-bottom:22px}
+.verdict>div{padding:20px 22px}
+.verdict h1{font-size:28px;margin:4px 0 8px}
+.score{background:var(--yellow);border-left:1px solid var(--ink);display:grid;align-content:center;text-align:center;min-width:170px}
+.score b{font:600 34px var(--sans);font-variant-numeric:tabular-nums}
+.tabs{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:22px}
+.acts{display:flex;gap:10px;margin-left:auto}
+.sides{display:grid;grid-template-columns:1fr 1fr;gap:28px}
+.side>h2{margin:0 0 4px;padding:9px 14px;border:1px solid var(--ink);font-size:16px;display:flex;justify-content:space-between}
+.pro>h2{background:var(--orange)}.con>h2{background:var(--yellow)}
+.point{display:grid;grid-template-columns:64px 1fr;gap:14px;padding:18px 0;border-bottom:1px solid var(--ink)}
+.str{border:1px solid var(--ink);display:grid;place-items:center;height:64px;align-content:center}
+.str b{font:600 24px/1 var(--sans)}.str span{font-size:11px}
+.point h3{font-size:16px;margin-bottom:4px}
+.tags{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;font-size:12px}
+.tag{border:1px solid var(--ink);padding:2px 8px}.tag.ok{background:var(--ink);color:var(--cream)}.tag.dash{border-style:dashed}
+.stages{list-style:none;padding:0;margin:22px 0 0;max-width:760px}
+.stages li{display:grid;grid-template-columns:34px 1fr auto;gap:14px;align-items:center;padding:16px 0;border-bottom:1px solid var(--ink)}
+.dot{width:22px;height:22px;border:1px solid var(--ink)}
+.done .dot{background:var(--ink)}.now .dot{background:var(--orange)}.now{font-weight:700}.wait{color:var(--soft)}
+.bar{position:sticky;bottom:0;margin:0 24px 24px;background:var(--orange);border:1px solid var(--ink);padding:12px 18px;display:none;grid-template-columns:minmax(0,1fr) minmax(120px,1fr) auto;gap:20px;align-items:center}
+.bar.on{display:grid}.bar b{font-family:var(--sans);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.track{height:6px;border:1px solid var(--ink)}.track i{display:block;height:100%;width:45%;background:var(--ink)}
+.bar button{padding:8px 14px;background:var(--cream)}
+@media(max-width:760px){body{padding:0;font-size:15px}.app{grid-template-columns:1fr;border:0;min-height:100vh;padding-bottom:70px}
+nav{position:fixed;z-index:2;inset:auto 0 0 0;flex-direction:row;background:var(--cream);border:0;border-top:1px solid var(--ink);padding:4px}
+.acts{margin:0;width:100%}.acts .chip{flex:1}.tabs .chip{padding:8px 10px;font-size:13px}.logo{display:none}nav button{flex:1}nav button:last-child{margin:0}
+.sides,.verdict{grid-template-columns:1fr}.score{border:0;border-top:1px solid var(--ink)}section{padding:22px 16px}
+header .name{padding:0 16px}.left{padding:0 14px}.ask h1{font-size:26px}.bar{bottom:70px;margin:0 16px 16px;grid-template-columns:minmax(0,1fr) auto}.track{grid-column:1/-1;grid-row:2}}
+.agents{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+select.field{appearance:auto}
+</style>
+</head>
+<body>
+<div class="app">
+<nav aria-label="Main">
+  <div class="logo" aria-hidden="true"><svg style="width:38px;height:38px" viewBox="0 0 38 38"><path fill="#fa7330" stroke="#17130f" d="M3 5h20v15H12l-5 5v-5H3z"/><path fill="#f3da3b" stroke="#17130f" d="M15 14h20v15h-4v5l-5-5H15z"/></svg></div>
+  <button data-go="new" aria-current="page"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>New</button>
+  <button data-go="live"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></svg>Live</button>
+  <button data-go="result"><svg viewBox="0 0 24 24"><path d="M6 4h12v16l-6-4-6 4z"/></svg>Saved</button>
+  <button data-go="settings"><svg viewBox="0 0 24 24"><path d="M4 8h10M18 8h2M4 16h2M10 16h10"/><circle cx="16" cy="8" r="2"/><circle cx="8" cy="16" r="2"/></svg>Settings</button>
+  <button data-go="about"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 11v5M12 8v.5"/></svg>About</button>
+</nav>
+<div class="main">
+<header><div class="name">DebateGraph</div><div class="left"><b>2 debates left</b><span>resets daily</span></div></header>
+
+<section id="new" class="on">
+  <div class="ask">
+    <h1>What should we debate?</h1>
+    <label>Topic<input class="field" maxlength="300" value="Is remote work better for new graduates?"></label>
+    <div class="row" role="group" aria-label="Type of debate">
+      <button class="chip" aria-pressed="true">Full debate</button><button class="chip" aria-pressed="false">Pros only</button><button class="chip" aria-pressed="false">Cons only</button>
+    </div>
+    <div class="row"><label>Invite code<input class="field" value="SAMPLE-CODE" autocomplete="off"></label><button class="go" data-go="live">Start debate</button></div>
+    <p class="note">Your topic is sent to outside AI and search services, which may store it. Don't enter private information.</p>
+  </div>
+  <h2>Read an example</h2>
+  <div class="grid">
+    <div class="card"><h3>Does drinking hot water cure the flu?</h3><p>Claim check</p><button class="go" data-go="result">Read debate</button></div>
+    <div class="card"><h3>Should I start a drone inspection business?</h3><p>Decision</p><button class="go" data-go="result">Read debate</button></div>
+    <div class="card"><h3>Is remote work better for new graduates?</h3><p>Open question</p><button class="go" data-go="result">Read debate</button></div>
+  </div>
+</section>
+
+<section id="live">
+  <h1>Is remote work better for new graduates?</h1>
+  <ol class="stages">
+    <li class="done"><span class="dot"></span>Topic framed<span>done</span></li>
+    <li class="done"><span class="dot"></span>PRO researches the web<span>5 points</span></li>
+    <li class="now"><span class="dot"></span>CON researches the web<span>working</span></li>
+    <li class="wait"><span class="dot"></span>Both sides rebut<span>waiting</span></li>
+    <li class="wait"><span class="dot"></span>Judge rules on every point<span>waiting</span></li>
+  </ol>
+  <p class="note" style="margin-top:20px">You can close this page. Your private link will still show the result.</p>
+</section>
+
+<section id="result">
+  <div class="verdict"><div><p>Is remote work better for new graduates?</p><h1>CON has the stronger case</h1><p>Sample text. The judge's short summary goes here, in two or three plain sentences.</p></div><div class="score"><b>72%</b>judge's confidence</div></div>
+  <div class="tabs" role="tablist"><button class="chip" role="tab" aria-selected="true">Points</button><button class="chip" role="tab" aria-selected="false">Rebuttals</button><button class="chip" role="tab" aria-selected="false">Open questions</button><span class="acts"><button class="chip">Copy link</button><button class="chip">Download</button></span></div>
+  <div class="sides">
+    <div class="side pro"><h2>PRO <span>2 points</span></h2>
+      <div class="point"><div class="str"><b>8</b><span>of 10</span></div><div><h3>Wider choice of first jobs</h3><p>Sample text. One or two sentences that explain the point and its evidence.</p><div class="tags"><span class="tag ok">Stands</span><span class="tag">Page read: example.org</span></div></div></div>
+      <div class="point"><div class="str"><b>6</b><span>of 10</span></div><div><h3>Lower living costs</h3><p>Sample text. One or two sentences that explain the point and its evidence.</p><div class="tags"><span class="tag">Weakened</span><span class="tag dash">Search result only: example.com</span></div></div></div>
+    </div>
+    <div class="side con"><h2>CON <span>2 points</span></h2>
+      <div class="point"><div class="str"><b>9</b><span>of 10</span></div><div><h3>Less learning from colleagues</h3><p>Sample text. One or two sentences that explain the point and its evidence.</p><div class="tags"><span class="tag ok">Stands</span><span class="tag">Page read: example.edu</span></div></div></div>
+      <div class="point"><div class="str"><b>5</b><span>of 10</span></div><div><h3>Harder to build a network</h3><p>Sample text. One or two sentences that explain the point and its evidence.</p><div class="tags"><span class="tag ok">Stands</span><span class="tag dash">No verified source</span></div></div></div>
+    </div>
+  </div>
+  <p class="note" style="margin-top:20px">This is a summary of the evidence found, not proof of what is true.</p>
+</section>
+
+<section id="settings">
+  <div class="ask">
+    <h1>Choose the AI</h1>
+    <p>The site works without any setup, on a free model. Use your own key to pick another.</p>
+    <div class="row" role="group" aria-label="AI source">
+      <button class="chip" aria-pressed="false">Site default, free</button><button class="chip" aria-pressed="true">OpenRouter</button><button class="chip" aria-pressed="false">Groq</button><button class="chip" aria-pressed="false">Gemini</button><button class="chip" aria-pressed="false">Claude</button><button class="chip" aria-pressed="false">ChatGPT</button>
+    </div>
+    <label>Model<input class="field" value="sample/model-name"></label>
+    <label>API key<input class="field" type="password" value="sample-only" autocomplete="off"></label>
+    <h2>A different model for each agent (optional)</h2>
+    <div class="agents"><label>PRO researcher<select class="field"><option>Same as above</option><option>Choose another model</option></select></label><label>CON researcher<select class="field"><option>Same as above</option><option>Choose another model</option></select></label><label>Judge<select class="field"><option>Same as above</option><option>Choose another model</option></select></label><label>Moderator<select class="field"><option>Same as above</option><option>Choose another model</option></select></label></div>
+    <div class="row" style="margin-top:18px"><button class="go">Test connection</button></div>
+    <p class="note">Your key stays in this browser tab and is sent only with your own debate. We never save it.</p>
+  </div>
+</section>
+
+<section id="about"><div class="ask"><h1>How it works</h1><p>Two AI researchers argue opposite sides, check each other, and a judge rules on every point.</p><p class="note">Mockup only. All names, numbers and sources on these pages are samples.</p></div></section>
+
+<div class="bar on" id="bar"><div><b>Is remote work better for new graduates?</b>CON is researching</div><div class="track" role="progressbar" aria-label="Debate progress" aria-valuenow="45" aria-valuemin="0" aria-valuemax="100"><i></i></div><button data-go="live">Watch</button></div>
+</div></div>
+<script>
+function go(id){document.querySelectorAll("section").forEach(s=>s.classList.toggle("on",s.id===id));
+document.querySelectorAll("nav button").forEach(b=>b.dataset.go===id?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current"));
+document.getElementById("bar").classList.toggle("on",id==="new"||id==="about");scrollTo(0,0)}
+document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.go)go(b.dataset.go);
+for(const a of["aria-pressed","aria-selected"])if(b.hasAttribute(a))b.parentElement.querySelectorAll("["+a+"]").forEach(x=>x.setAttribute(a,x===b))});
+</script>
+</body></html>

@@ -1,0 +1,856 @@
+{
+ "topic": "Drinking coffee stunts your growth",
+ "model": "google_genai:gemini-3.5-flash-lite",
+ "date": "2026-12-26",
+ "settings": "quick, 1 round",
+ "seconds": 73.3,
+ "calls": 17,
+ "tally": {
+  "pro_standing": 1,
+  "con_standing": 5,
+  "pro_weighted": 14.0,
+  "con_weighted": 41.0,
+  "majority": "con",
+  "unruled": 0
+ },
+ "events": [
+  {
+   "t": 5.6,
+   "kind": "model",
+   "node": "frame",
+   "input_tokens": 215,
+   "output_tokens": 232,
+   "asked": []
+  },
+  {
+   "t": 5.6,
+   "kind": "step",
+   "node": "frame",
+   "update": {
+    "plan": {
+     "kind": "claim",
+     "proposition": "Drinking coffee stunts growth in children and adolescents.",
+     "pro_label": "The claim is TRUE",
+     "con_label": "The claim is FALSE or misleading",
+     "criteria": [
+      "Scientific evidence on caffeine and bone density or calcium absorption",
+      "Pediatric guidelines regarding coffee consumption in youth",
+      "Epidemiological studies on height and caffeine intake",
+      "Historical origins of the coffee stunting myth"
+     ],
+     "pro_queries": [
+      "caffeine effects on bone development children studies",
+      "does coffee inhibit calcium absorption in adolescents",
+      "pediatric research on caffeine and growth stunting",
+      "negative health impacts of coffee on youth height"
+     ],
+     "con_queries": [
+      "does coffee stunt your growth myth debunked",
+      "scientific consensus on coffee and height in teenagers",
+      "origin of the myth that coffee stunts growth",
+      "studies showing no link between caffeine and height"
+     ]
+    },
+    "round": 0,
+    "plan_approved": true,
+    "focus": "",
+    "fact_checks": [],
+    "transcript": null,
+    "gate_log": null,
+    "tool_calls_total": null
+   }
+  },
+  {
+   "t": 8.6,
+   "kind": "step",
+   "node": "fact_check",
+   "update": {
+    "fact_checks": [
+     {
+      "url": "https://media.snopes.com/2019/01/Chapter-3.pdf",
+      "title": "https://media.snopes.com/2019/01/Chapter-3.pdf",
+      "text": "DRAFT Chapter 3: Transitional Kindergarten Through Grade Three Health Education Framework November 2018 Revision This document includes some of the feedback submitted to the California Department of E"
+     }
+    ]
+   }
+  },
+  {
+   "t": 9.5,
+   "kind": "model",
+   "node": "con_research",
+   "input_tokens": 908,
+   "output_tokens": 56,
+   "asked": [
+    [
+     "web_search",
+     {
+      "queries": [
+       "does coffee stunt your growth myth debunked",
+       "origin of the myth that coffee stunts growth",
+       "scientific consensus on coffee and height in teenagers",
+       "studies showing no link between caffeine and height"
+      ]
+     }
+    ]
+   ]
+  },
+  {
+   "t": 9.9,
+   "kind": "model",
+   "node": "pro_research",
+   "input_tokens": 904,
+   "output_tokens": 56,
+   "asked": [
+    [
+     "web_search",
+     {
+      "queries": [
+       "caffeine effects on bone development children studies",
+       "does coffee inhibit calcium absorption in adolescents",
+       "pediatric research on caffeine and growth stunting",
+       "negative health impacts of coffee on youth height"
+      ]
+     }
+    ]
+   ]
+  },
+  {
+   "t": 10.1,
+   "kind": "model",
+   "node": "con_research",
+   "input_tokens": 1047,
+   "output_tokens": 92,
+   "asked": [
+    [
+     "web_search",
+     {
+      "query": "does coffee stunt your growth myth debunked"
+     }
+    ],
+    [
+     "web_search",
+     {
+      "query": "origin of the myth that coffee stunts growth"
+     }
+    ],
+    [
+     "web_search",
+     {
+      "query": "scientific consensus on coffee and height in teenagers"
+     }
+    ],
+    [
+     "web_search",
+     {
+      "query": "studies showing no link between caffeine and height"
+     }
+    ]
+   ]
+  },
+  {
+   "t": 11.1,
+   "kind": "tool",
+   "node": "con_research",
+   "tool": "web_search",
+   "input": "{'query': 'origin of the myth that coffee stunts growth'}",
+   "ok": true,
+   "urls": [
+    "https://kitchendemy.com/does-drinking-coffee-stunt-your-growth",
+    "https://www.doctronic.ai/blog/does-coffee-stunt-your-growth",
+    "https://acibademinternational.com/blog/does-coffee-stunt-your-growth-a-century-old-myth-measured",
+    "https://coffeexplore.com/does-coffee-stunt-your-growth",
+    "https://buzzbombcaffeine.com/blogs/blog/does-caffeine-stunt-your-growth",
+    "https://ratiocoffee.com/blogs/coffee-guides/frequently-asked-questions-about-coffee-myths-vs-facts"
+   ],
+   "chars": 6231
+  },
+  {
+   "t": 11.1,
+   "kind": "tool",
+   "node": "con_research",
+   "tool": "web_search",
+   "input": "{'query': 'does coffee stunt your growth myth debunked'}",
+   "ok": true,
+   "urls": [
+    "https://www.ourcoffeecorner.com/will-coffee-stunt-your-growth",
+    "https://coffeelovers101.com/2024/05/16/does-coffee-stunt-your-growth",
+    "https://www.takeroon.com/blog/caffeine-myths-debunked",
+    "https://realfitrealfoodmom.com/does-coffee-stunt-your-growth",
+    "https://coffeeplusthree.com/does-coffee-make-you-stop-growing",
+    "https://getsetcoffee.com/is-it-a-myth-that-coffee-stunts-your-growth"
+   ],
+   "chars": 6830
+  },
+  {
+   "t": 11.1,
+   "kind": "tool",
+   "node": "con_research",
+   "tool": "web_search",
+   "input": "{'query': 'scientific consensus on coffee and height in teenagers'}",
+   "ok": true,
+   "urls": [
+    "https://kitchendemy.com/does-coffee-make-you-stop-growing-taller",
+    "https://iamzchef.com/blogs/recipes-and-reviews/does-drinking-coffee-stunt-your-growth",
+    "https://acibademinternational.com/blog/does-coffee-stunt-your-growth-a-century-old-myth-measured",
+    "https://artofkava.com/blogs/interesting-topics/does-coffee-stunt-your-growth",
+    "https://craftcoffeeblog.com/does-coffee-stunt-your-growth-in-teenagers",
+    "https://craftcoffeeblog.com/does-coffee-make-you-taller-or-shorter"
+   ],
+   "chars": 7737
+  },
+  {
+   "t": 12.1,
+   "kind": "model",
+   "node": "pro_research",
+   "input_tokens": 1043,
+   "output_tokens": 92,
+   "asked": [
+    [
+     "web_search",
+     {
+      "query": "caffeine effects on bone development children studies"
+     }
+    ],
+    [
+     "web_search",
+     {
+      "query": "does coffee inhibit calcium absorption in adolescents"
+     }
+    ],
+    [
+     "web_search",
+     {
+      "query": "pediatric research on caffeine and growth stunting"
+     }
+    ],
+    [
+     "web_search",
+     {
+      "query": "negative health impacts of coffee on youth height"
+     }
+    ]
+   ]
+  },
+  {
+   "t": 12.6,
+   "kind": "model",
+   "node": "con_research",
+   "input_tokens": 5637,
+   "output_tokens": 168,
+   "asked": [
+    [
+     "fetch_page",
+     {
+      "url": "https://www.ourcoffeecorner.com/will-coffee-stunt-your-growth"
+     }
+    ],
+    [
+     "fetch_page",
+     {
+      "url": "https://coffeelovers101.com/2024/05/16/does-coffee-stunt-your-growth"
+     }
+    ],
+    [
+     "fetch_page",
+     {
+      "url": "https://www.takeroon.com/blog/caffeine-myths-debunked"
+     }
+    ],
+    [
+     "fetch_page",
+     {
+      "url": "https://acibademinternational.com/blog/does-coffee-stunt-your-growth-a-century-old-myth-measured"
+     }
+    ]
+   ]
+  },
+  {
+   "t": 13.2,
+   "kind": "tool",
+   "node": "pro_research",
+   "tool": "web_search",
+   "input": "{'query': 'does coffee inhibit calcium absorption in adolescents'}",
+   "ok": true,
+   "urls": [
+    "https://www.healthline.com/nutrition/does-coffee-stunt-growth",
+    "https://medium.com/@frascone/dont-trust-the-lies-coffee-does-not-stunt-your-growth-df650e8c9e50",
+    "https://coffeeplusthree.com/how-does-coffee-stunt-your-growth",
+    "https://biologyinsights.com/does-drinking-caffeine-stunt-your-growth",
+    "https://coffeeplusthree.com?p=21678",
+    "https://www.uptodate.com/contents/bone-health-and-calcium-requirements-in-adolescents/abstract/61,62"
+   ],
+   "chars": 7880
+  },
+  {
+   "t": 13.2,
+   "kind": "tool",
+   "node": "pro_research",
+   "tool": "web_search",
+   "input": "{'query': 'pediatric research on caffeine and growth stunting'}",
+   "ok": true,
+   "urls": [
+    "https://lifeendo.com/blog/does-coffee-stunt-your-growth",
+    "https://kitchendemy.com/does-drinking-coffee-stunt-your-growth",
+    "https://coffeeplusthree.com/does-coffee-stunt-your-growth-at-a-young-age",
+    "https://caffeinepark.com/coffee-and-growth-16133",
+    "https://www.droracle.ai/articles/814838/does-caffeine-consumption-impair-linear-growth-in-children-and",
+    "https://www.goodrx.com/health-topic/childrens-health/does-coffee-stunt-your-growth"
+   ],
+   "chars": 7547
+  },
+  {
+   "t": 13.4,
+   "kind": "tool",
+   "node": "pro_research",
+   "tool": "web_search",
+   "input": "{'query': 'caffeine effects on bone development children studies'}",
+   "ok": true,
+   "urls": [
+    "https://lifeendo.com/blog/does-coffee-stunt-your-growth",
+    "https://marikina-cafes.vercel.app/coffee-studies/does-coffee-stunt-growth-research",
+    "https://pubmed.ncbi.nlm.nih.gov/37384670",
+    "https://43factory.coffee/en/news/caffeine-affects-childrens-height-development",
+    "https://www.minisport.hk/blog/the-risks-of-caffeine-for-children-a-deeper-dive-into-the-science",
+    "https://www.medicalnewstoday.com/articles/caffeine-and-osteoporosis"
+   ],
+   "chars": 7123
+  },
+  {
+   "t": 13.7,
+   "kind": "tool",
+   "node": "con_research",
+   "tool": "fetch_page",
+   "input": "{'url': 'https://www.takeroon.com/blog/caffeine-myths-debunked'}",
+   "ok": true,
+   "urls": [
+    "https://www.takeroon.com/blog/caffeine-myths-debunked"
+   ],
+   "chars": 8165
+  },
+  {
+   "t": 14.9,
+   "kind": "tool",
+   "node": "con_research",
+   "tool": "fetch_page",
+   "input": "{'url': 'https://acibademinternational.com/blog/does-coffee-stunt-your-growth-a-century-old-myth-measured'}",
+   "ok": true,
+   "urls": [
+    "https://acibademinternational.com/blog/does-coffee-stunt-your-growth-a-century-old-myth-measured"
+   ],
+   "chars": 8208
+  },
+  {
+   "t": 15.0,
+   "kind": "model",
+   "node": "pro_research",
+   "input_tokens": 6057,
+   "output_tokens": 35,
+   "asked": [
+    [
+     "fetch_page",
+     {
+      "url": "https://pubmed.ncbi.nlm.nih.gov/37384670"
+     }
+    ]
+   ]
+  },
+  {
+   "t": 16.1,
+   "kind": "tool",
+   "node": "pro_research",
+   "tool": "fetch_page",
+   "input": "{'url': 'https://pubmed.ncbi.nlm.nih.gov/37384670'}",
+   "ok": true,
+   "urls": [
+    "https://pubmed.ncbi.nlm.nih.gov/37384670"
+   ],
+   "chars": 264
+  },
+  {
+   "t": 17.1,
+   "kind": "tool",
+   "node": "con_research",
+   "tool": "fetch_page",
+   "input": "{'url': 'https://www.ourcoffeecorner.com/will-coffee-stunt-your-growth'}",
+   "ok": true,
+   "urls": [
+    "https://www.ourcoffeecorner.com/will-coffee-stunt-your-growth"
+   ],
+   "chars": 7760
+  },
+  {
+   "t": 17.5,
+   "kind": "model",
+   "node": "pro_research",
+   "input_tokens": 6188,
+   "output_tokens": 34,
+   "asked": [
+    [
+     "fetch_page",
+     {
+      "url": "https://lifeendo.com/blog/does-coffee-stunt-your-growth"
+     }
+    ]
+   ]
+  },
+  {
+   "t": 18.3,
+   "kind": "tool",
+   "node": "pro_research",
+   "tool": "fetch_page",
+   "input": "{'url': 'https://lifeendo.com/blog/does-coffee-stunt-your-growth'}",
+   "ok": true,
+   "urls": [
+    "https://lifeendo.com/blog/does-coffee-stunt-your-growth"
+   ],
+   "chars": 8167
+  },
+  {
+   "t": 22.5,
+   "kind": "model",
+   "node": "pro_research",
+   "input_tokens": 7903,
+   "output_tokens": 866,
+   "asked": []
+  },
+  {
+   "t": 25.6,
+   "kind": "model",
+   "node": "pro_research",
+   "input_tokens": 1305,
+   "output_tokens": 845,
+   "asked": []
+  },
+  {
+   "t": 27.7,
+   "kind": "model",
+   "node": "pro_research",
+   "input_tokens": 2756,
+   "output_tokens": 484,
+   "asked": []
+  },
+  {
+   "t": 27.7,
+   "kind": "step",
+   "node": "pro_research",
+   "update": {
+    "pro_points": [
+     {
+      "title": "Animal research shows caffeine slows bone growth at growth plates",
+      "detail": "In juvenile animal models, high-dose caffeine administration has been documented to shorten long bones and slow down bone growth specifically at the growth plate. This cartilage zone near the ends of bones is directly responsible for linear growth during development.",
+      "evidence": "In juvenile animal models, high-dose caffeine administration (e.g., 120 to 180 mg per kilogram of body weight per day in young rats) has been documented to shorten long bones and slow down bone growth specifically at the growth plate.",
+      "source_urls": [
+       "https://lifeendo.com/blog/does-coffee-stunt-your-growth"
+      ],
+      "search_only_urls": [],
+      "support": [
+       {
+        "url": "https://lifeendo.com/blog/does-coffee-stunt-your-growth",
+        "fit": "direct",
+        "passage": "In young rats, caffeine at 120 to 180 mg per kilogram of body weight per day shortened the long bones and slowed bone growth at the growth plate, the cartilage zone near the ends of bones where height is added."
+       }
+      ],
+      "strength": 8
+     },
+     {
+      "title": "Interference with calcium absorption and increased excretion",
+      "detail": "Caffeine interferes with the body's ability to retain and absorb calcium, leading to a minor increase in urinary and intestinal calcium loss. During puberty, which is a critical window for maximal calcium deposition, this physiological interference poses risks if the diet is inadequate.",
+      "evidence": "Scientific evaluations confirm that caffeine interferes with the body's ability to retain and absorb calcium, leading to a minor increase in urinary and intestinal calcium loss during puberty.",
+      "source_urls": [],
+      "search_only_urls": [],
+      "support": [
+       {
+        "url": "https://lifeendo.com/blog/does-coffee-stunt-your-growth",
+        "fit": "related",
+        "passage": "Caffeine causes only a very small drop in calcium absorption, fully offset by 1 to 2 tablespoons of milk, and it does not change how much calcium leaves the body in urine [3]."
+       }
+      ],
+      "strength": 7
+     },
+     {
+      "title": "Nutritional displacement of milk by caffeinated beverages",
+      "detail": "When children and adolescents consume sugary coffees or energy drinks, these caffeinated options often displace nutrient-dense liquids like milk. This dietary replacement results in an overall deficit of calcium and vitamin D that are crucial for peak bone mass accrual.",
+      "evidence": "When children and adolescents consume sugary coffees or energy drinks, these beverages often displace nutrient-dense liquids like milk, resulting in an overall deficit of calcium and vitamin D crucial for peak bone mass accrual.",
+      "source_urls": [],
+      "search_only_urls": [],
+      "support": [
+       {
+        "url": "https://lifeendo.com/blog/does-coffee-stunt-your-growth",
+        "fit": "related",
+        "passage": "When early studies linked caffeinated drinks to weaker bones, the likely explanation was that coffee and soda were replacing milk [3]."
+       }
+      ],
+      "strength": 7
+     },
+     {
+      "title": "Disruption of deep sleep and growth hormone suppression",
+      "detail": "Afternoon and evening caffeine intake significantly disrupts sleep architecture by reducing total sleep time and slow-wave sleep efficiency in teens. Because the body's largest pulse of human growth hormone is secreted during deep slow-wave sleep, this restriction creates a pathway that can suppress optimal growth hormone pulses.",
+      "evidence": "Afternoon and evening caffeine intake significantly disrupts sleep architecture, and because the body's largest pulse of human growth hormone is secreted during initial deep slow-wave sleep, caffeine-induced sleep restriction creates a plausible physiological pathway suppressing optimal growth hormone pulses.",
+      "source_urls": [],
+      "search_only_urls": [],
+      "support": [
+       {
+        "url": "https://lifeendo.com/blog/does-coffee-stunt-your-growth",
+        "fit": "related",
+        "passage": "Afternoon and evening caffeine is linked to shorter, more broken sleep, and deep sleep is when the body releases its largest pulse of growth hormone."
+       }
+      ],
+      "strength": 6
+     },
+     {
+      "title": "Pediatric safety guidelines and established upper intake limits",
+      "detail": "Major health organizations recognize the vulnerability of developing nervous and skeletal systems and mandate strict consumption caps. Authorities recommend limiting children and adolescents to specific daily thresholds to avoid recognized clinical risks from excess intake.",
+      "evidence": "Health authorities recommend limiting children and adolescents to no more than 2.5 mg to 3.0 mg of caffeine per kilogram of body weight per day, or a maximum of 100 mg daily for older children.",
+      "source_urls": [
+       "https://lifeendo.com/blog/does-coffee-stunt-your-growth"
+      ],
+      "search_only_urls": [],
+      "support": [
+       {
+        "url": "https://lifeendo.com/blog/does-coffee-stunt-your-growth",
+        "fit": "direct",
+        "passage": "Research reviews support a limit of about 2.5 mg of caffeine per kilogram of body weight per day for children and teens [2]. The European Food Safety Authority proposes up to 3 mg/kg/day [16], and the American Academy of Pediatrics is cited as recommending no more than 100 mg a day for children over 12 [17]."
+       }
+      ],
+      "strength": 6
+     }
+    ],
+    "tool_calls_total": 6
+   }
+  },
+  {
+   "t": 54.8,
+   "kind": "tool",
+   "node": "con_research",
+   "tool": "fetch_page",
+   "input": "{'url': 'https://coffeelovers101.com/2024/05/16/does-coffee-stunt-your-growth'}",
+   "ok": true,
+   "urls": [
+    "https://coffeelovers101.com/2024/05/16/does-coffee-stunt-your-growth"
+   ],
+   "chars": 8180
+  },
+  {
+   "t": 59.4,
+   "kind": "model",
+   "node": "con_research",
+   "input_tokens": 12772,
+   "output_tokens": 1152,
+   "asked": []
+  },
+  {
+   "t": 62.5,
+   "kind": "model",
+   "node": "con_research",
+   "input_tokens": 1816,
+   "output_tokens": 984,
+   "asked": []
+  },
+  {
+   "t": 65.2,
+   "kind": "model",
+   "node": "con_research",
+   "input_tokens": 7899,
+   "output_tokens": 811,
+   "asked": []
+  },
+  {
+   "t": 65.3,
+   "kind": "step",
+   "node": "con_research",
+   "update": {
+    "con_points": [
+     {
+      "title": "Final adult height is driven by genetics and nutrition",
+      "detail": "Heredity accounts for approximately 80% of human height variation, while the remaining 20% is shaped by overall caloric intake, protein adequacy, micronutrients, and chronic illness. No ordinary dietary beverage interferes with these primary physiological drivers of growth.",
+      "evidence": "Heredity accounts for roughly 80% of human height variation, and the remaining 20% is shaped by overall caloric intake, protein adequacy, micronutrients, and chronic illness.",
+      "source_urls": [
+       "https://acibademinternational.com/blog/does-coffee-stunt-your-growth-a-century-old-myth-measured",
+       "https://coffeelovers101.com/2024/05/16/does-coffee-stunt-your-growth"
+      ],
+      "search_only_urls": [],
+      "support": [
+       {
+        "url": "https://acibademinternational.com/blog/does-coffee-stunt-your-growth-a-century-old-myth-measured",
+        "fit": "direct",
+        "passage": "Key Takeaways Heredity explains roughly 80 percent of height variation, and no study in over a century has linked coffee or caffeine to shorter stature."
+       },
+       {
+        "url": "https://coffeelovers101.com/2024/05/16/does-coffee-stunt-your-growth",
+        "fit": "direct",
+        "passage": "Genetics and nutrition are the primary factors in determining growth, not your coffee intake."
+       }
+      ],
+      "strength": 9
+     },
+     {
+      "title": "Longitudinal studies show no correlation with height or bone density",
+      "detail": "Clinical evaluations tracking youth through pubertal growth spurts find zero differences in bone density accrual or final height trajectories between high caffeine consumers and low-to-no caffeine consumers.",
+      "evidence": "Multi-year adolescent cohort studies have followed youths and found zero differences in bone density accrual or height trajectories between high and low caffeine consumers.",
+      "source_urls": [
+       "https://acibademinternational.com/blog/does-coffee-stunt-your-growth-a-century-old-myth-measured"
+      ],
+      "search_only_urls": [],
+      "support": [
+       {
+        "url": "https://acibademinternational.com/blog/does-coffee-stunt-your-growth-a-century-old-myth-measured",
+        "fit": "direct",
+        "passage": "The most direct test is the one Harvard Health likes to cite: a six-year study that tracked 81 adolescents from ages 12 to 18, measuring bone health along the way. At the end, there was no difference in bone gain between the participants with the highest daily caffeine intake and those with the lowest."
+       }
+      ],
+      "strength": 9
+     },
+     {
+      "title": "Caffeine's effect on calcium loss is negligible",
+      "detail": "While caffeine causes a very minor and temporary increase in urinary calcium excretion, the amount lost is trivial and easily offset by normal dietary calcium intake, causing no net negative impact on bone development.",
+      "evidence": "The calcium lost from a typical cup of coffee is roughly equivalent to the calcium found in one to two tablespoons of milk and causes no net negative impact as long as dietary calcium is adequate.",
+      "source_urls": [
+       "https://www.ourcoffeecorner.com/will-coffee-stunt-your-growth",
+       "https://www.takeroon.com/blog/caffeine-myths-debunked",
+       "https://acibademinternational.com/blog/does-coffee-stunt-your-growth-a-century-old-myth-measured"
+      ],
+      "search_only_urls": [],
+      "support": [
+       {
+        "url": "https://www.ourcoffeecorner.com/will-coffee-stunt-your-growth",
+        "fit": "direct",
+        "passage": "Later studies confirmed that the calcium loss from caffeine is so small it can easily be offset by a splash of milk in your coffee ."
+       },
+       {
+        "url": "https://www.takeroon.com/blog/caffeine-myths-debunked",
+        "fit": "direct",
+        "passage": "Any small effect on calcium can be offset by adequate calcium intake."
+       },
+       {
+        "url": "https://acibademinternational.com/blog/does-coffee-stunt-your-growth-a-century-old-myth-measured",
+        "fit": "direct",
+        "passage": "Caffeine's calcium effect is trivial: the urinary calcium loss from one cup of coffee is offset by about one to two tablespoons of milk."
+       }
+      ],
+      "strength": 8
+     },
+     {
+      "title": "The myth originated from 19th-century commercial advertising",
+      "detail": "The stunted growth claim traces back to C.W. Post's marketing campaigns for Postum in 1895. To promote a caffeine-free coffee substitute, advertisers published fear-based claims that lacked empirical backing.",
+      "evidence": "The myth originated from C.W. Post's marketing campaigns beginning in 1895 to promote a caffeine-free coffee substitute through fear-based claims.",
+      "source_urls": [
+       "https://acibademinternational.com/blog/does-coffee-stunt-your-growth-a-century-old-myth-measured",
+       "https://coffeelovers101.com/2024/05/16/does-coffee-stunt-your-growth"
+      ],
+      "search_only_urls": [],
+      "support": [
+       {
+        "url": "https://acibademinternational.com/blog/does-coffee-stunt-your-growth-a-century-old-myth-measured",
+        "fit": "direct",
+        "passage": "The myth originated with early-1900s advertisements for Postum, a coffee substitute: a marketing campaign, not a medical finding."
+       },
+       {
+        "url": "https://coffeelovers101.com/2024/05/16/does-coffee-stunt-your-growth",
+        "fit": "direct",
+        "passage": "One such campaign was by Postum, a coffee alternative brand, which suggested that coffee negatively impacted growth, despite lacking scientific evidence."
+       }
+      ],
+      "strength": 8
+     },
+     {
+      "title": "Real concerns involve sleep disruption, not skeletal suppression",
+      "detail": "While excessive caffeine can interfere with sleep quality and disrupt deep sleep stages where growth hormone secretion peaks, this is a behavioral sleep-timing issue rather than a mechanism that shortens physical stature.",
+      "evidence": "Late-day caffeine consumption can disrupt rest cycles and affect sleep stages where growth hormone secretion occurs, but moderate intake earlier in the day creates no such hazard.",
+      "source_urls": [
+       "https://www.ourcoffeecorner.com/will-coffee-stunt-your-growth",
+       "https://coffeelovers101.com/2024/05/16/does-coffee-stunt-your-growth"
+      ],
+      "search_only_urls": [],
+      "support": [
+       {
+        "url": "https://www.ourcoffeecorner.com/will-coffee-stunt-your-growth",
+        "fit": "direct",
+        "passage": "Caffeine sensitivity varies, and for younger people, high amounts can cause: Trouble sleeping or poor sleep quality Jitteriness and anxiety Increased heart rate Dehydration (if not enough water is consumed) Since deep sleep is when your body releases growth hormones, drinking too much caffeine late in the day could indirectly mess with your natural growth process — not because of the coffee itself, but due to lack of proper rest."
+       },
+       {
+        "url": "https://coffeelovers101.com/2024/05/16/does-coffee-stunt-your-growth",
+        "fit": "direct",
+        "passage": "While excessive caffeine can disrupt sleep, which is essential for growth hormone production, moderate consumption is not directly harmful to your height."
+       }
+      ],
+      "strength": 7
+     }
+    ],
+    "tool_calls_total": 8
+   }
+  },
+  {
+   "t": 65.3,
+   "kind": "step",
+   "node": "lists_ready",
+   "update": {
+    "round": 0
+   }
+  },
+  {
+   "t": 68.3,
+   "kind": "model",
+   "node": "pro_rebut",
+   "input_tokens": 3441,
+   "output_tokens": 232,
+   "asked": []
+  },
+  {
+   "t": 68.3,
+   "kind": "step",
+   "node": "pro_rebut",
+   "update": {
+    "transcript": [
+     {
+      "side": "pro",
+      "round": 1,
+      "content": "While CON correctly notes that genetics dictate roughly 80% of human height and that historical 19th-century marketing (like Postum) popularized the myth, dismissing the physiological risks entirely ignores documented mechanisms. \n\nCON's strongest point—that longitudinal studies show no height or bone density differences—fails to account for dose-dependent vulnerability during peak growth windows. As cited in pediatric safety guidelines, excessive intake well above safe thresholds (over 3 mg/kg/day) creates tangible biological stress. \n\nConceding that moderate coffee does not inherently shrink bones, we must address CON's minimization of downstream effects. CON admits that caffeine disrupts deep sleep stages, which are precisely when human growth hormone pulses are secreted. Furthermore, animal models directly demonstrate that high-dose caffeine impairs chondrocyte proliferation at the growth plate. When combined with nutritional displacement—where sugary caffeinated drinks replace vital milk and micronutrients in adolescents—caffeine creates a compounding risk profile for peak bone mass accrual. \n\nThe claim is not an absolute condemnation of a single cup of coffee, but a recognition that excess caffeine intake disrupts critical physiological pathways governing adolescent development.",
+      "tools_used": []
+     }
+    ],
+    "tool_calls_total": 0
+   }
+  },
+  {
+   "t": 70.0,
+   "kind": "model",
+   "node": "con_rebut",
+   "input_tokens": 3443,
+   "output_tokens": 209,
+   "asked": []
+  },
+  {
+   "t": 70.0,
+   "kind": "step",
+   "node": "con_rebut",
+   "update": {
+    "transcript": [
+     {
+      "side": "con",
+      "round": 1,
+      "content": "The opponent leans heavily on extreme animal models and speculative pathways, but fails to prove any actual stunting in humans. \n\nFirst, citing rat studies dosing 120 to 180 mg/kg of caffeine daily is completely irrelevant to human consumption. At those toxic experimental doses, animal physiology breaks down; it does not reflect normal human intake. \n\nSecond, the opponent's arguments regarding calcium loss and nutritional displacement are self-defeating. Their own cited evidence concedes that caffeine’s calcium effect is trivial—offset by a mere splash of milk—and that any bone concerns stem from poor diet or soda replacing milk, not from coffee itself. \n\nThird, while pediatric guidelines correctly advise caution regarding sleep and neurobehavioral effects, health authorities do not cite skeletal suppression or height reduction as the reason for these limits. \n\nUltimately, human longitudinal data tracking youths through puberty reveals zero correlation between caffeine and final height. Human growth is governed by genetics and nutrition, leaving this century-old marketing myth firmly debunked.",
+      "tools_used": []
+     }
+    ],
+    "tool_calls_total": 0
+   }
+  },
+  {
+   "t": 70.0,
+   "kind": "step",
+   "node": "gate",
+   "update": {
+    "round": 1,
+    "continue_debate": false,
+    "gate_log": [
+     "round 1: stop (max rounds 1)"
+    ]
+   }
+  },
+  {
+   "t": 73.3,
+   "kind": "model",
+   "node": "judge",
+   "input_tokens": 3990,
+   "output_tokens": 1056,
+   "asked": []
+  },
+  {
+   "t": 73.3,
+   "kind": "step",
+   "node": "judge",
+   "update": {
+    "verdict": {
+     "winner": "con",
+     "confidence": 0.95,
+     "summary": "The proposition that drinking coffee stunts growth in children and adolescents is false and relies on a century-old marketing myth. While high-dose animal studies and theoretical pathways regarding calcium or sleep exist, robust human longitudinal data demonstrates no correlation between moderate caffeine intake and reduced height or bone density. Human height is overwhelmingly driven by genetics and overall nutrition, not by ordinary consumption of coffee.",
+     "claim_rating": "false",
+     "rulings": [
+      {
+       "side": "pro",
+       "title": "Animal research shows caffeine slows bone growth at growth plates",
+       "outcome": "weakened",
+       "weight": 5,
+       "reason": "While the study on rats is verified, the dosage used (120-180 mg/kg) is toxic and far exceeds normal human consumption patterns."
+      },
+      {
+       "side": "pro",
+       "title": "Interference with calcium absorption and increased excretion",
+       "outcome": "refuted",
+       "weight": 4,
+       "reason": "The point lacks verified sourcing and is contradicted by evidence showing caffeine's effect on calcium loss is negligible."
+      },
+      {
+       "side": "pro",
+       "title": "Nutritional displacement of milk by caffeinated beverages",
+       "outcome": "weakened",
+       "weight": 5,
+       "reason": "Unverified directly, and the effect pertains to poor overall diet choices rather than an inherent property of coffee stunting growth."
+      },
+      {
+       "side": "pro",
+       "title": "Disruption of deep sleep and growth hormone suppression",
+       "outcome": "weakened",
+       "weight": 6,
+       "reason": "Unverified primary source for this specific point, and sleep disruption is a behavioral side effect rather than direct skeletal suppression."
+      },
+      {
+       "side": "pro",
+       "title": "Pediatric safety guidelines and established upper intake limits",
+       "outcome": "stands",
+       "weight": 6,
+       "reason": "Health authorities do recommend daily caffeine limits for children, though these limits are set to prevent jitteriness, anxiety, and sleep issues rather than stunted growth."
+      },
+      {
+       "side": "con",
+       "title": "Final adult height is driven by genetics and nutrition",
+       "outcome": "stands",
+       "weight": 9,
+       "reason": "Strongly supported by multiple verified sources affirming that heredity dictates roughly 80% of human height."
+      },
+      {
+       "side": "con",
+       "title": "Longitudinal studies show no correlation with height or bone density",
+       "outcome": "stands",
+       "weight": 9,
+       "reason": "Directly backed by verified multi-year adolescent cohort studies finding no difference in bone gain or final height."
+      },
+      {
+       "side": "con",
+       "title": "Caffeine's effect on calcium loss is negligible",
+       "outcome": "stands",
+       "weight": 8,
+       "reason": "Verified by multiple sources showing that any minor calcium loss is trivial and easily offset by normal dietary intake or a splash of milk."
+      },
+      {
+       "side": "con",
+       "title": "The myth originated from 19th-century commercial advertising",
+       "outcome": "stands",
+       "weight": 8,
+       "reason": "Well-documented historical fact verified by multiple sources attributing the claim to C.W. Post's marketing for Postum."
+      },
+      {
+       "side": "con",
+       "title": "Real concerns involve sleep disruption, not skeletal suppression",
+       "outcome": "stands",
+       "weight": 7,
+       "reason": "Verified by multiple sources acknowledging that excessive late-day caffeine can disrupt sleep quality without directly harming physical stature."
+      }
+     ],
+     "strongest_pro_point": "Pediatric safety guidelines and established upper intake limits",
+     "strongest_con_point": "Longitudinal studies show no correlation with height or bone density",
+     "key_uncertainties": [
+      "Whether extreme, chronic abuse of highly concentrated energy drinks combined with severe malnutrition during critical growth periods could impact height outcomes.",
+      "Individual genetic variations in caffeine metabolism rates among youth."
+     ],
+     "next_steps": [
+      "Review Harvard Health publications regarding adolescent bone health and caffeine consumption.",
+      "Examine official American Academy of Pediatrics guidance on children and caffeine.",
+      "Read historical accounts of C.W. Post's advertising campaigns to understand the origin of the myth."
+     ],
+     "unruled_points": []
+    }
+   }
+  }
+ ]
+}

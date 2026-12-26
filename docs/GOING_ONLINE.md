@@ -12,18 +12,10 @@ This takes about 30 minutes and costs nothing. You do these steps yourself, beca
   ```
 - Never put a key in a file that goes to GitHub, in a chat or in a screenshot. `.env` stays on your computer; git ignores it.
 
-## 1. Put the code on GitHub
-1. On github.com, create a new repository named `courtroom`. Private is fine. Add nothing to it: no README, no licence.
-2. In a terminal in the project folder, run these, with your own user name:
-   ```powershell
-   git remote add origin https://github.com/YOUR-NAME/courtroom.git
-   ```
-   ```powershell
-   git push -u origin main
-   ```
-3. On GitHub, open **Actions**. The run called "tests" must turn green, which takes a few minutes.
+## 1. Check the code on GitHub
+The code is at <https://github.com/shaeve/courtroom>. Open **Actions** there. The newest run called "tests" must be green, because Render only takes versions whose tests passed.
 
-Your GitHub name and the project's whole history become visible to everyone who can see the repository.
+To use your own copy, fork the repository first, and work in your fork.
 
 ## 2. Make the database at Neon
 1. Create a free account at neon.com and a project. Choose the region **Singapore** if it is offered, because the site runs there.

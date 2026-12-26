@@ -1,15 +1,41 @@
 # Courtroom
 
-**Put a rumour, a decision or a question on trial.** Two AI researchers argue opposite sides with evidence from the live web, and an AI judge rules on every point. It is a multi-agent debate system built on LangGraph, with a website and a command line.
+**Put a rumour, a decision or a question on trial.** Two AI researchers argue opposite sides with evidence from the live web, and an AI judge rules on every point. Code checks the sources and recounts the result.
+
+**Live site:** not online yet; it runs on your computer with one command. **Full explanation:** [the project guide](docs/PROJECT_GUIDE.md).
 
 ![The start page](docs/images/website-start.png)
 
-Give it anything: an idea you are struggling to decide on, a rumour or possible fake news, a research question, or a just-for-fun topic.
+## Features
 
-- A **PRO agent** and a **CON agent** each research the live web **independently** (search, then read full pages) and list their points with sources.
-- They then **rebut** each other, fact-checking with tools.
-- An **LLM judge** is asked to rule on every single point (stands / weakened / refuted) and **declares which side is in the majority**. A deterministic tally computed in code is shown next to the judge's call.
-- Want depth on one side only? `--mode pros` or `--mode cons` skips the debate and produces a longer, detailed one-sided chart.
+- **Two independent researchers.** A PRO and a CON agent each search the web, read pages and list their points. They cannot see each other's work until both are done.
+- **Rebuttals and a judge.** Each side answers the other. The judge marks every point as *stands*, *weakened* or *refuted*, and names the side with the stronger case.
+- **Sources you can check.** A link counts only if the page was really opened and a quoted passage is on it, word for word.
+- **Known rumours are looked up first** on 12 fact-checking and news sites.
+- **Honest about doubt.** "Unverifiable" and "tie" are allowed answers. Missing sources, skipped points and a recount that disagrees with the judge are shown.
+- **Free by default**, with your own choice of AI service, model and key, also for each agent.
+- **Three ways to use it:** website, command line, LangGraph server.
+
+## Results
+
+Ten claims with published answers, chosen and fixed before testing, one run each on Gemini 3.5 Flash Lite:
+
+| | Right | Unsure | Wrong |
+|---|---|---|---|
+| **Courtroom** | **8** | 2 | **0** |
+| The same model without research | 6 | 1 | 3 |
+
+**Ten claims are too few for an accuracy percentage:** the 95% range is about 49% to 94%. For 7 of the 10, the published answer's own page was among the sources. Details: [docs/ACCURACY_TEST.md](docs/ACCURACY_TEST.md).
+
+### How the results improved
+
+| Problem seen in a real run | Change | After it |
+|---|---|---|
+| No page was opened: 0 of 10 points had a verified source | Half of each agent's tools are kept for reading | 2 of 6 points verified in the next run |
+| Links were lost: 0 of 10 points | The model gets a list of the pages it opened, and is asked once more | 7 of 7 points linked |
+| A real link was about something else | A supporting passage must be found on the page | 10 of 11 kept links clearly fit |
+
+These are different topics and small samples, so they show that the faults were fixed, not how much better the verdicts became.
 
 ## Quick start
 
@@ -30,7 +56,7 @@ python main.py "Pineapple belongs on pizza" --review
 
 | Flag | Meaning |
 |---|---|
-| `--mode both\|pros\|cons` | Full debate with judge (default), or a one-sided detailed chart (15+ points) |
+| `--mode both\|pros\|cons` | Full debate with judge (default), or a one-sided detailed chart (up to 15 points) |
 | `--depth quick\|standard\|deep` | Model replies (4 / 10 / 24) and tool uses (8 / 16 / 30) per researcher, and points per list (5 / 8 / 12) |
 | `--rounds N` | Max rebuttal rounds (default 2); the moderator can stop earlier |
 | `--review` | Human-in-the-loop: approve, edit or abort the framed proposition |
@@ -38,7 +64,9 @@ python main.py "Pineapple belongs on pizza" --review
 
 Topic types are handled automatically. For a **claim** (fake-news check), PRO argues "the claim is TRUE", CON argues "FALSE or misleading", and the verdict includes a rating (true / mostly true / mixed / mostly false / false / unverifiable). For **decisions** and **open** topics, PRO is in favour and CON is against.
 
-## Choose the AI model
+## Settings
+
+### Choose the AI model
 
 The default is a free model on OpenRouter, `nvidia/nemotron-3.5-super-vl:free`, because it passed our checks and finished real debates ([what happened](docs/FIRST_REAL_RUNS.md)). To use another one, change two lines in `.env`: `DEBATE_MODEL` (as `source:model`, for example `anthropic:claude-sonnet-5-5`) and that source's key.
 
@@ -61,6 +89,18 @@ python scripts/check_model.py source:model
 ```
 
 If only one answer format works, set `DEBATE_STRUCTURED_METHOD` to it. OpenRouter's free allowance was 50 calls a day when checked on 25 Dec 2026. A `--depth quick --rounds 1` debate needs up to 28, plus at most 6 spare calls for retries when the model is busy. That limit of 34 is enforced in code, and every run prints how many calls it used.
+
+### Other settings
+
+| Setting | Meaning | If not set |
+|---|---|---|
+| `TAVILY_API_KEY` | Much better search | DuckDuckGo |
+| `DEBATE_BACKUP_MODEL` | Used when the main model is busy or used up | No backup |
+| `DEBATE_MAX_ROUNDS` | Most rebuttal rounds on the command line | 2 |
+| `DAILY_CALL_LIMIT` | Model calls a day for the website, on your key | 50 |
+| `DATABASE_URL` | Where the website saves trials | `website.db` |
+
+[.env.example](.env.example) lists them all.
 
 ## Run the website
 
@@ -202,7 +242,8 @@ scripts/demo_site.py         The website with a pretend AI
 scripts/check_model.py       Tries a model with a few calls before a full debate
 scripts/score_claims.py      Scores verdicts against ten claims with published answers
 scripts/make_test_report.py  Runs the tests and rewrites docs/TEST_REPORT.md
-evaluation/             The ten claims and their results
+evaluation/             The ten claims, their results, and one trial recorded step by step
+docs/PROJECT_GUIDE.md   The whole project explained, from the basics to every decision
 tests/                  Offline tests using a scripted fake chat model
 ```
 
@@ -231,8 +272,24 @@ Latest results, test by test: [docs/TEST_REPORT.md](docs/TEST_REPORT.md). `pytho
 
 ## Limitations
 
+- **It can be wrong.** Do not rely on it for medical, legal or money decisions.
 - **Accuracy is barely measured.** In one test of ten claims with published answers, 8 came out right, 2 unsure and none wrong; the same model without research got 6 right and 3 wrong ([details and limits](docs/ACCURACY_TEST.md)). That is too few for a percentage, it was one model, and most of the claims had already been fact-checked.
 - Web search uses Tavily if you set its free key, otherwise DuckDuckGo via `ddgs`, which finds far fewer fact-checks. Results are unranked by source quality. The agents are prompted to prefer primary sources and fact-checkers, but the judge can only assess what the research found.
 - A debate with only two sides cannot capture every nuance; treat the verdict as a structured summary of the evidence, not ground truth.
 - `MemorySaver` is in-memory. Swap in `SqliteSaver` / `PostgresSaver` (via `build_graph(checkpointer=...)`) for resumable debates.
+- The judge is too sure of itself: it gave 85% and 90% confidence to its two misses. Both were half-true claims.
+- Sources are not ranked, so a company blog can count like a medical journal.
+- One trial runs at a time, and there is no limit for each visitor.
 - Scale per-agent budgets with `--depth`; `deep` can make dozens of LLM and tool calls per run.
+
+## Documents
+
+| Document | Content |
+|---|---|
+| [Project guide](docs/PROJECT_GUIDE.md) | Everything, from the basics to every decision |
+| [Accuracy test](docs/ACCURACY_TEST.md) | The ten claims in full |
+| [First real runs](docs/FIRST_REAL_RUNS.md) | What happened, including what went wrong |
+| [Test report](docs/TEST_REPORT.md) | Every automatic test |
+| [Going online](docs/GOING_ONLINE.md) | Hosting, step by step |
+| [Study guide](docs/STUDY_GUIDE.md) | A shorter guide, closer to the code |
+| [Plans](docs/plans/) | The design and the work plans, as written at the time |
