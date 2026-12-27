@@ -154,14 +154,14 @@ def _slow_judge(openrouter):
     """The main model answers everything, but its verdict trickles in for longer than the time limit."""
     def script(request):
         slow = request["model"] == "main/model:free" and _asked_for(request) == "Verdict"
-        openrouter.trickle = 1 if slow else 0
+        openrouter.trickle = 4 if slow else 0
         return _worst_case(request)
     return script
 
 
 @pytest.fixture
 def short_limit(monkeypatch):
-    monkeypatch.setattr("debate.openrouter.LIMIT_SECONDS", 0.3)
+    monkeypatch.setattr("debate.openrouter.LIMIT_SECONDS", 1.5)  # ordinary replies need far less, also on a busy machine
 
 
 def test_the_backup_finishes_a_debate_whose_judge_is_too_slow(openrouter, run, monkeypatch, short_limit, capsys):
@@ -222,7 +222,7 @@ def test_the_backup_takes_over_when_the_first_reply_is_too_slow(openrouter, run,
     monkeypatch.setenv("DEBATE_BACKUP_MODEL", BACKUP)
 
     def script(request):
-        openrouter.trickle = 1 if request["model"] == "main/model:free" else 0
+        openrouter.trickle = 4 if request["model"] == "main/model:free" else 0
         return _worst_case(request)
 
     openrouter.script = script
