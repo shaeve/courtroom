@@ -8,9 +8,10 @@ from dataclasses import dataclass
 
 from dotenv import load_dotenv
 from langchain_core.language_models.chat_models import BaseChatModel
-from langchain_core.rate_limiters import InMemoryRateLimiter
+from langchain_core.rate_limiters import BaseRateLimiter, InMemoryRateLimiter
 
 from debate.providers import build_model
+from debate.speed import PerMinute
 
 load_dotenv()
 
@@ -20,12 +21,13 @@ DEFAULT_MODEL = "openrouter:nvidia/nemotron-3.5-super-vl:free"
 TESTED_METHODS = {DEFAULT_MODEL.removeprefix("openrouter:"): "json_schema"}
 
 
-def _openrouter_speed() -> InMemoryRateLimiter:
-    """OpenRouter's free models allow 20 calls a minute."""
-    return InMemoryRateLimiter(requests_per_second=18 / 60, check_every_n_seconds=0.1, max_bucket_size=1)
+def _speeds() -> dict[str, BaseRateLimiter]:
+    """For each source: OpenRouter's free models allow 20 calls a minute, and Gemini's free tier 15."""
+    return {"openrouter": InMemoryRateLimiter(requests_per_second=18 / 60, check_every_n_seconds=0.1, max_bucket_size=1),
+            "google_genai": PerMinute(14)}
 
 
-OPENROUTER_SPEED = _openrouter_speed()  # shared, because PRO, CON and the moderator run together
+SPEEDS = _speeds()  # shared by all debates on the owner's keys, because the services count per account
 ROLES = ("pro", "con", "judge", "moderator")
 VISITOR_FORMAT = "visitor_answer_format"
 STRUCTURED_METHODS = ("function_calling", "json_schema")
@@ -49,13 +51,13 @@ def get_llms(spec: str | None = None, role_specs: Mapping[str, str] | None = Non
              answer_format: str | None = None) -> tuple[BaseChatModel, dict[str, BaseChatModel]]:
     """The main model (default from DEBATE_MODEL) and the roles' own, with the caller's key or else the owner's.
 
-    `answer_format` is for a visitor's main model. All share one speed limit, because OpenRouter counts calls per account and not per model.
+    `answer_format` is for a visitor's main model. All from one source share a speed limit, because services count calls per account.
     """
-    limiter = OPENROUTER_SPEED
-    if api_key and limiter:  # someone else's allowance, so it should not wait for ours
-        limiter = _openrouter_speed()
-    main = build_model(spec or get_model_spec(), api_key, limiter)
-    roles = {role: build_model(name, api_key, limiter) for role, name in (role_specs or {}).items()}
+    speeds = SPEEDS
+    if api_key and speeds:  # someone else's allowance, so it should not wait for ours
+        speeds = _speeds()
+    main = build_model(spec or get_model_spec(), api_key, speeds)
+    roles = {role: build_model(name, api_key, speeds) for role, name in (role_specs or {}).items()}
     if api_key:  # DEBATE_STRUCTURED_METHOD is the owner's; a visitor's format is the one that passed for their model
         for llm in (main, *roles.values()):
             llm.metadata = {**(llm.metadata or {}), VISITOR_FORMAT: answer_format if llm is main else None}

@@ -132,7 +132,7 @@ def create_app(store: Store, jobs: Jobs) -> FastAPI:
         try:
             return {"id": jobs.start(DebateRequest(topic, new.mode, new.ai and new.ai.to_ai()))}
         except Busy:
-            raise HTTPException(409, "One trial is running. Try again in a few minutes.") from None
+            raise HTTPException(409, "Every place is taken and the line is full. Try again in a few minutes.") from None
         except NoCallsLeft as exc:
             if new.mode == "both" and exc.left >= calls_needed("pros"):
                 raise HTTPException(429, "Not enough free AI calls are left for a full trial today. "
@@ -141,7 +141,7 @@ def create_app(store: Store, jobs: Jobs) -> FastAPI:
 
     @app.get("/api/debates/{debate_id}")
     def read(debate_id: str) -> dict:
-        return find(debate_id)._asdict() | {"report": None}
+        return find(debate_id)._asdict() | {"report": None, "place": jobs.place(debate_id)}
 
     @app.get("/api/debates/{debate_id}/report.md")
     def report(debate_id: str) -> Response:
@@ -172,8 +172,9 @@ def create_app(store: Store, jobs: Jobs) -> FastAPI:
     @app.get("/api/status")
     def status() -> dict:
         left, busy = jobs.status()
-        backup = jobs.backup_ready()
-        return {"open": backup or left >= calls_needed("both"), "one_sided": backup or left >= calls_needed("pros"), "busy": busy, "resets_at": _next_reset()}
+        more = jobs.backup_ready() or jobs.working()  # running trials give back the calls they do not use
+        return {"open": more or left >= calls_needed("both"), "one_sided": more or left >= calls_needed("pros"), "busy": busy,
+                "waiting": jobs.waiting(), "resets_at": _next_reset()}
 
     @app.get("/api/sources")
     def sources() -> list[dict]:

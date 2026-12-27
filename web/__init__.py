@@ -1,1 +1,1 @@
-"""The website: a small API, one background debate at a time, and the pages."""
+"""The website: a small API, a few background debates at once, and the pages."""

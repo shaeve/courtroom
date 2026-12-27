@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 from langchain.chat_models import init_chat_model
@@ -40,7 +41,7 @@ def _drop_owner_headers(client, setting: str) -> None:
     client._custom_headers = {k: v for k, v in client._custom_headers.items() if k.lower() not in owners}
 
 
-def build_model(spec: str, api_key: str | None = None, openrouter_limiter: BaseRateLimiter | None = None) -> BaseChatModel:
+def build_model(spec: str, api_key: str | None = None, speeds: Mapping[str, BaseRateLimiter] | None = None) -> BaseChatModel:
     """A model from "source:model name". Without `api_key`, the owner's key from the environment is used."""
     name, _, model = spec.partition(":")
     if name not in SOURCES or not model:
@@ -52,11 +53,12 @@ def build_model(spec: str, api_key: str | None = None, openrouter_limiter: BaseR
     options = {"base_url": SOURCES[name].address} if api_key else {}
     if api_key and name == "google_genai":
         options["vertexai"] = False
+    limiter = (speeds or {}).get(name)
     if name == "openrouter":
-        return openrouter_model(spec, openrouter_limiter, key, **options)
+        return openrouter_model(spec, limiter, key, **options)
     # Hidden retries are off: debate/retry.py does them, so that each one is counted. Google counts tries, not retries.
     retries = 1 if name == "google_genai" else 0
-    llm = init_chat_model(spec, api_key=key, timeout=LIMIT_SECONDS, max_retries=retries, **options)
+    llm = init_chat_model(spec, api_key=key, timeout=LIMIT_SECONDS, max_retries=retries, rate_limiter=limiter, **options)
     if api_key and name == "openai":
         llm.root_client.organization = llm.root_client.project = None
         _drop_owner_headers(llm.root_client, "OPENAI_CUSTOM_HEADERS")

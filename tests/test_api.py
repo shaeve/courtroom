@@ -25,6 +25,7 @@ AI = {"source": "groq", "model": "some/model", "key": KEY, "roles": {"judge": "o
 class FakeJobs:
     def __init__(self):
         self.requests, self.error, self.left, self.busy, self.backup = [], None, 50, False, False
+        self.places, self.active = {}, False
 
     def start(self, request):
         if self.error:
@@ -37,6 +38,15 @@ class FakeJobs:
 
     def backup_ready(self):
         return self.backup
+
+    def place(self, debate_id):
+        return self.places.get(debate_id)
+
+    def waiting(self):
+        return len(self.places)
+
+    def working(self):
+        return self.active
 
     def shutdown(self):
         pass
@@ -86,11 +96,26 @@ def test_an_instagram_link_asks_for_the_text(site, link):
     assert _start(site, topic=f"This post says onions cure flu {link}").status_code == 201
 
 
-@pytest.mark.parametrize("error, status, words", [(Busy(), 409, "One trial is running"), (NoCallsLeft(5), 429, "used up")])
+@pytest.mark.parametrize("error, status, words", [(Busy(), 409, "line is full"), (NoCallsLeft(5), 429, "used up")])
 def test_busy_and_used_up_are_explained(site, error, status, words):
     site.jobs.error = error
     reply = _start(site)
     assert reply.status_code == status and words in reply.json()["message"]
+
+
+def test_a_waiting_trial_says_its_place(site):
+    one = site.jobs.store.create("x", "both", 0, 50, "waiting")
+    site.jobs.places[one] = 2
+    reply = site.get(f"/api/debates/{one}").json()
+    assert (reply["status"], reply["place"]) == ("waiting", 2)
+    assert site.get("/api/status").json()["waiting"] == 1
+    assert site.get(f"/api/debates/{_start(site).json()['id']}").json()["place"] is None
+
+
+def test_the_site_is_open_while_running_trials_may_give_calls_back(site):
+    site.jobs.left, site.jobs.active = 0, True
+    status = site.get("/api/status").json()
+    assert status["open"] and status["one_sided"]
 
 
 def test_an_unknown_debate_is_not_found(site):

@@ -14,6 +14,7 @@ from debate.config import get_llm
 from debate.errors import explain
 from debate.providers import SOURCES
 from debate.retry import is_busy, is_used_up, wait_before_retry
+from debate.speed import PerMinute
 from debate.usage import CallCounter
 from tests.conftest import point_to
 from tests.fakes import FAKE_TOOLS
@@ -46,7 +47,7 @@ def services(monkeypatch):
 
     server = ThreadingHTTPServer(("127.0.0.1", 0), FakeAPI)
     threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True).start()
-    monkeypatch.setattr("debate.config.OPENROUTER_SPEED", None)
+    monkeypatch.setattr("debate.config.SPEEDS", {})
     for name, source in list(SOURCES.items()):
         point_to(monkeypatch, name, f"http://127.0.0.1:{server.server_port}")
         monkeypatch.setenv(source.key_setting, OWNER)
@@ -190,3 +191,33 @@ def test_a_wrong_key_names_the_real_setting(services, name):
     error = _fail(get_llm(f"{name}:some-model"))
     assert f"Is {SOURCES[name].key_setting} in .env correct?" in explain(error)
     assert ".env" not in explain(error, secrets=[CALLER])  # a caller cannot change the owner's file
+
+
+def test_a_burst_is_allowed_but_never_more_than_the_minute_holds(monkeypatch):
+    clock, sent = [0.0], []
+    monkeypatch.setattr("debate.speed.now", lambda: clock[0])
+    monkeypatch.setattr("debate.speed.sleep", lambda seconds: clock.__setitem__(0, clock[0] + seconds))
+    speed = PerMinute(14)
+    for _ in range(56):  # four full minutes, more than three debates need
+        assert speed.acquire()
+        sent.append(clock[0])
+    assert sent[13] == 0  # one debate's calls need not wait
+    assert all(later - first > 60 for first, later in zip(sent, sent[14:]))  # no minute holds a 15th
+    assert sent[-1] < 200
+    assert not speed.acquire(blocking=False)
+
+
+def test_many_threads_share_the_minute(monkeypatch):
+    speed = PerMinute(14)
+    with ThreadPoolExecutor(8) as pool:
+        assert sum(pool.map(lambda _: speed.acquire(blocking=False), range(50))) == 14
+
+
+def test_all_debates_on_the_owners_gemini_key_share_one_speed_limit(monkeypatch):
+    """Google's free tier refused three debates at once: 15 calls a minute."""
+    monkeypatch.setenv("GOOGLE_API_KEY", "placeholder")
+    spec = "google_genai:gemini-3.5-flash-lite"
+    one, two = get_llm(spec), get_llm(spec)
+    assert one.rate_limiter is two.rate_limiter and one.rate_limiter.calls < 15
+    theirs = get_llm(spec, api_key=CALLER)
+    assert theirs.rate_limiter and theirs.rate_limiter is not one.rate_limiter

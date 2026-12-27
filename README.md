@@ -147,7 +147,7 @@ If only one answer format works, set `DEBATE_STRUCTURED_METHOD` to it. OpenRoute
 
 ### Limits of the website
 
-One trial at a time, `quick` depth with one rebuttal round, 10 minutes at most, and `DAILY_CALL_LIMIT` model calls a day on the owner's key. Then `DEBATE_BACKUP_MODEL` takes over, if it is set. Visitors can use their own key: it stays in their browser tab and is never saved by the site. Trials are kept for 30 days, and anyone with a trial's link can read it. The code calls a trial a "debate".
+Three trials at once, with up to 10 more waiting in line. Each has `quick` depth with one rebuttal round, 10 minutes at most, and `DAILY_CALL_LIMIT` model calls a day on the owner's key. Then `DEBATE_BACKUP_MODEL` takes over, if it is set. Visitors can use their own key: it stays in their browser tab and is never saved by the site. Trials are kept for 30 days, and anyone with a trial's link can read it. The code calls a trial a "debate".
 
 ## Fix common problems
 
@@ -221,7 +221,7 @@ debate/state.py         TypedDict state with additive reducers for parallel writ
 debate/prompts.py       Role prompts
 debate/report.py        Markdown report renderer
 web/app.py              The website's API and pages
-web/jobs.py             One background debate at a time, saved step by step
+web/jobs.py             Three debates at once and a waiting line, saved step by step
 web/store.py            Saved debates and the daily allowance (SQLite or Postgres)
 web/limits.py           Request size, browser security headers, unexpected errors
 web/static/             The pages: plain HTML, CSS and JavaScript, no packages
@@ -291,7 +291,7 @@ The live site runs on Railway from the `Dockerfile`, with its database at Neon. 
 - `MemorySaver` is in-memory. Swap in `SqliteSaver` / `PostgresSaver` (via `build_graph(checkpointer=...)`) for resumable debates.
 - The judge is too sure of itself: it gave 85% and 90% confidence to its two misses. Both were half-true claims.
 - Sources are not ranked, so a company blog can count like a medical journal.
-- One trial runs at a time, and there is no limit for each visitor.
+- Three trials run at once, and there is no limit for each visitor, so one person can fill the places and the line. A restart ends the trials in line.
 - Scale per-agent budgets with `--depth`; `deep` can make dozens of LLM and tool calls per run.
 
 ## Documents

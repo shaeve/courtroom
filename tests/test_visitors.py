@@ -63,7 +63,7 @@ def test_when_one_side_fails_the_other_stops_too(openrouter, run):
             return 400
         if "You are the CON" in text:
             pro_failed.wait(5)
-            time.sleep(0.5)  # until PRO's refusal has arrived
+            time.sleep(2)  # until PRO's refusal has arrived, also on a busy computer
             openrouter.headers = {"retry-after": "50"}
             return 429
         return _worst_case(request)

@@ -95,7 +95,7 @@ def test_all_models_of_one_debate_share_one_speed_limit(monkeypatch):
     for key in (None, "caller-key-1"):
         main, roles = config.get_llms(MAIN, ROLES, key)
         assert main.rate_limiter and {id(m.rate_limiter) for m in (main, *roles.values())} == {id(main.rate_limiter)}
-        assert (main.rate_limiter is config.OPENROUTER_SPEED) == (key is None)
+        assert (main.rate_limiter is config.SPEEDS["openrouter"]) == (key is None)
 
 
 def test_the_backup_plays_every_role(used, openrouter, monkeypatch):

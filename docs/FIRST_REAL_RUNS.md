@@ -229,3 +229,24 @@ The rule set on 25 December: go ahead if one model completes three debates, with
 - **No-go for relying on Nemotron alone.** It completed four of five debates and so meets the rule on paper. But its verdicts on this question rested on few or no working links, and it has never completed a debate with the check of quoted passages. It should not run without a backup.
 
 **Changed later the same day:** the backup now also takes over in the middle of a debate, from the step that failed. This was tested with pretend models only, not yet in a real debate. **Still open:** whether Gemini should become the default model.
+
+## Three real debates at once (27 December)
+
+The website on this computer, `gemini-3.5-flash-lite`, `quick`, one round. Two claims and one decision, started in the same moment.
+
+| | First try | Second try |
+|---|---|---|
+| Finished | **None of 3** | All 3 |
+| Time | Refused after 54 to 59 seconds | 188, 188 and 194 seconds |
+| Model calls | 10, 10 and 11 when they stopped | 16, 17 and 15 |
+| Why | Gemini's free tier allows 15 calls a minute, and each debate only knew its own calls | All debates now share a limit of 14 calls a minute |
+
+Results of the second try:
+
+| Topic | Verdict | Points with a page that supports them |
+|---|---|---|
+| Goldfish have a memory of only three seconds | False | 6 of 6 |
+| The Great Wall of China is visible from the Moon with the naked eye | False | 5 of 7 |
+| Should a fresh graduate take a startup job over a large company job? | Con | 0 of 10 |
+
+The second try used the free fallback search instead of Tavily, because the day's search credits were nearly used up. So its sources say nothing about the usual quality. It was one run: it shows that three can finish together, not that they always will.

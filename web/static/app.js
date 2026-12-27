@@ -166,13 +166,24 @@ async function debatePage(id, mine) {
     if (mine !== view) return true;
     if (!connected) { connected = true; lost.replaceChildren(); }
     first = false;
+    if (debate.status === "waiting") {
+      const now = `waiting ${debate.place}`;
+      if (now !== last) {
+        const where = debate.place ? `You are number ${debate.place} in line` : "Your trial is waiting in line";
+        if (last) announce(where);
+        last = now;
+        show("saved", short(debate.topic), el("div", { class: "ask" }, topicText("h1", debate.topic), message(`${where}.`, "good"), lost,
+          el("p", { class: "note" }, "Your trial starts by itself when it is your turn. You can close this page: this link will still show the result.")));
+      }
+      return false;
+    }
     if (debate.status !== "running") {
       const mineToo = saved.all().find((d) => d.id === id);
       if (mineToo?.running) saved.add({ ...mineToo, running: false });
       if (last) announce(debate.status === "done" ? "The trial is finished." : "The trial stopped.");
       if (debate.status === "done") showResult(debate, "own");
       else {
-        const why = debate.status === "interrupted" ? "The site restarted while this trial was running, so it was interrupted." : debate.message;
+        const why = debate.status === "interrupted" ? "The site restarted before this trial was finished, so it was interrupted." : debate.message;
         show("saved", short(debate.topic), el("div", { class: "ask" }, topicText("h1", debate.topic), message(why), el("div", {}, startAgain(debate))));
       }
       updateStatus();
@@ -299,7 +310,7 @@ async function guidePage() {
     steps(
       "Open New and write your topic in one or two sentences, or paste a longer text of up to 2,000 characters, such as a social media post. In a long text, say clearly what you want judged.",
       "Choose Full trial for both sides and a judge. Pros only and Cons only give you one side's list, without a judge.",
-      "Press Start the trial. It usually takes a few minutes, and only one trial runs at a time.",
+      "Press Start the trial. It usually takes a few minutes. Three trials can run at once. If they do, yours waits in line, shows its place and starts by itself.",
       "You can close the page. The trial goes on, and you find it under Saved in the same browser."),
     el("h2", {}, "What to ask"),
     terms(
@@ -360,21 +371,21 @@ async function updateStatus() {
     const s = await api("/api/status");
     const at = new Date(s.resets_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
     if (session.get("ai", null)) return; // changed while we waited
-    if (s.busy) set("One trial is running", "try again in a few minutes");
+    if (s.busy) set("All places are taken", s.waiting ? `${s.waiting} waiting in line` : "new trials wait in line");
     else if (!s.open && s.one_sided) set("Only Pros or Cons left", `full trials are back at ${at}`);
     else if (!s.open) set("Free trials used up", `back at ${at}`);
     else set("Free trials: open", `resets at ${at}`);
   } catch { box.hidden = true; }
 }
 
-const runningDebate = () => saved.all().find((d) => d.running && Date.now() - d.started < 15 * 60 * 1000);
+const runningDebate = () => saved.all().find((d) => d.running && Date.now() - d.started < 60 * 60 * 1000);
 
 // The debate may end while another view is open.
 async function checkRunning() {
   const running = runningDebate();
   if (!running || $("bar").hidden) return;
   const debate = await api(`/api/debates/${running.id}`).catch(() => null);
-  if (!debate || debate.status === "running") return;
+  if (!debate || ["waiting", "running"].includes(debate.status)) return;
   saved.add({ ...running, running: false });
   $("bar").replaceChildren(el("div", {}, el("b", {}, short(running.topic)), debate.status === "done" ? "Your trial is finished" : "Your trial stopped"),
     el("a", { class: "chip", href: `/d/${running.id}` }, "Open"));
@@ -386,7 +397,7 @@ function updateBar() {
   const bar = $("bar");
   const running = runningDebate();
   bar.hidden = !running || location.pathname === `/d/${running.id}` && !location.hash;
-  if (!bar.hidden) bar.replaceChildren(el("div", {}, el("b", {}, short(running.topic)), "Your trial is running"), el("a", { class: "chip", href: `/d/${running.id}` }, "Watch"));
+  if (!bar.hidden) bar.replaceChildren(el("div", {}, el("b", {}, short(running.topic)), "Your trial isn't finished yet"), el("a", { class: "chip", href: `/d/${running.id}` }, "Watch"));
 }
 
 // Links inside the site change the view without loading the page again.

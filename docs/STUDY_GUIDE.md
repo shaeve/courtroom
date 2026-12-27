@@ -328,7 +328,7 @@ Read in this order: config, schemas, state, tools, agents, prompts, graph, repor
 
 - `get_llm(spec=None, api_key=None)` builds a model from `source:model`, for example `openrouter:nvidia/nemotron-3.5-super-vl:free` (the default) or `anthropic:claude-sonnet-5-5`. The five sources are listed in `providers.py`. Without `api_key` it uses the owner's key from the environment.
 - `get_backup_spec()` reads `DEBATE_BACKUP_MODEL`: a second model, used if the main one is too slow, busy or used up for today, also in the middle of a debate. The website also starts debates on it directly once the main model's free calls no longer cover one.
-- `get_role_specs()` reads `DEBATE_PRO_MODEL`, `DEBATE_CON_MODEL`, `DEBATE_JUDGE_MODEL` and `DEBATE_MODERATOR_MODEL`. Any that is unset uses the main model. `get_llms()` builds them all with one shared speed limit, because OpenRouter counts calls per account.
+- `get_role_specs()` reads `DEBATE_PRO_MODEL`, `DEBATE_CON_MODEL`, `DEBATE_JUDGE_MODEL` and `DEBATE_MODERATOR_MODEL`. Any that is unset uses the main model. `get_llms()` gives all models of one source a shared speed limit (`SPEEDS`), because services count calls per account: 18 a minute for OpenRouter, 14 for Gemini.
 - `get_max_rounds()` reads `DEBATE_MAX_ROUNDS` (default **2**).
 - `Depth` is a frozen dataclass with four numbers: `research_turns`, `research_tool_calls`, `rebuttal_tool_calls`, `points`. `DEPTHS` holds `quick`, `standard`, `deep` (table in Section 2.2).
 - `DETAILED_CHART_MIN_POINTS = 15`: used in single-side modes.
@@ -834,7 +834,7 @@ FastAPI serves a small API and plain HTML, CSS and JavaScript. A debate takes mi
 
 | Question | Answer |
 |---|---|
-| Why a thread and not a job queue? | One debate at a time is the rule, so one thread and a lock are enough |
+| Why a thread and not a job queue? | At most three debates run at once and ten wait, so threads, a list and a lock are enough. The line is lost at a restart |
 | How is the daily limit safe if two people press Start together? | One SQL `UPDATE ... WHERE calls + 34 <= limit` both checks and takes, so the second one changes no row |
 | Why reserve 34 calls if a debate uses about 14? | The worst case must always fit. Unused calls are given back at the end, or after a restart |
 | How is a visitor's key protected? | Kept in the browser tab, sent in the request body, held in memory for that run, hidden in errors, never stored or logged |

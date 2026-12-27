@@ -57,7 +57,7 @@ def check(site: httpx.Client) -> Iterator[Result]:
     yield refused.status_code == 422, "A broken request is refused"
     reply = _ask(site, "GET", "/api/status")
     status = _data(reply)
-    now = "a debate is running" if status.get("busy") else "open" if status.get("open") else "used up for a full debate today"
+    now = "every place is taken" if status.get("busy") else "open" if status.get("open") else "used up for a full debate today"
     yield reply.status_code == 200 and "open" in status, f"The status is known: {now}"
 
 
@@ -75,7 +75,7 @@ def debate(site: httpx.Client, topic: str) -> Iterator[Result]:
         for step, detail in now.get("steps", [])[told:]:
             told += 1
             yield True, f"{time.monotonic() - start:4.0f} s  {step}  {detail}"
-        if now.get("status", "running") != "running":
+        if now.get("status", "running") not in ("waiting", "running"):
             break
         time.sleep(POLL_SECONDS)
     done = now.get("status") == "done"

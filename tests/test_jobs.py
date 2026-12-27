@@ -80,23 +80,225 @@ def _fake_run(monkeypatch, run):
     monkeypatch.setattr(jobs_module, "run", run)
 
 
-def test_only_one_debate_runs_at_a_time(jobs, store, monkeypatch):
-    go = threading.Event()
+class Trials:
+    """Pretend trials that each run until they are told to end."""
 
-    def slow(*args, **kwargs):
-        go.wait(10)
+    def __init__(self, monkeypatch):
+        self.began, self._ends, self._lock = [], {}, threading.Lock()
+        _fake_run(monkeypatch, self._run)
+
+    def _end(self, topic):
+        with self._lock:
+            return self._ends.setdefault(topic, threading.Event())
+
+    def _run(self, topic, *, stop, **kwargs):
+        self.began.append((topic, kwargs))
+        end = self._end(topic)
+        while not end.wait(0.01):
+            if stop.is_set():
+                raise Stopped("stopped")
         raise RuntimeError("x")
 
-    _fake_run(monkeypatch, slow)
-    first = jobs.start(DebateRequest("a", "both"))
+    def end(self, *topics):
+        for topic in topics:
+            self._end(topic).set()
+
+    @property
+    def topics(self):
+        return [topic for topic, _ in self.began]
+
+
+def _until(condition):
+    end = time.monotonic() + 10
+    while not condition():
+        assert time.monotonic() < end, "This did not happen in time."
+        time.sleep(0.01)
+
+
+def _start(jobs, *topics, ai=None):
+    return [jobs.start(DebateRequest(topic, "both", ai)) for topic in topics]
+
+
+@pytest.fixture
+def trials(monkeypatch):
+    monkeypatch.setattr(jobs_module, "LOOK_AGAIN", 0.05)
+    return Trials(monkeypatch)
+
+
+def test_three_run_at_once_and_the_rest_wait_in_order(store, trials):
+    jobs = Jobs(store, daily_limit=1000)
+    ids = _start(jobs, "a", "b", "c", "d", "e")
+    _until(lambda: len(trials.began) == 3)
+    assert sorted(trials.topics) == ["a", "b", "c"] and store.calls_left(1000) == 1000 - 3 * 34  # those in line reserve nothing
+    assert [store.get(i).status for i in ids] == ["running"] * 3 + ["waiting"] * 2
+    assert [jobs.place(i) for i in ids] == [None, None, None, 1, 2]
+    trials.end("b")
+    _until(lambda: len(trials.began) == 4)
+    assert trials.topics[-1] == "d" and jobs.place(ids[4]) == 1
+    _until(lambda: store.get(ids[3]).status == "running")
+    trials.end("a", "c", "d", "e")
+    jobs.wait(10)
+    assert trials.topics[-1] == "e" and {store.get(i).status for i in ids} == {"failed"}
+    assert store.calls_left(1000) == 1000
+
+
+def test_nobody_overtakes_the_line(store, trials, monkeypatch):
+    monkeypatch.setattr(jobs_module, "MAX_RUNNING", 1)
+    jobs = Jobs(store, daily_limit=1000)
+    _start(jobs, "a", "b", "c")
+    trials.end("a", "b", "c")
+    jobs.wait(10)
+    assert trials.topics == ["a", "b", "c"]
+
+
+def test_a_smaller_trial_does_not_take_the_calls_someone_waits_for(store, trials):
+    """60 calls: a holds 34, b needs 34, and c would fit into the 26 that are left."""
+    jobs = Jobs(store, daily_limit=60)
+    _start(jobs, "a", "b")
+    jobs.start(DebateRequest("c", "pros"))
+    time.sleep(0.3)
+    assert trials.topics == ["a"] and jobs.waiting() == 2
+    trials.end("a", "b", "c")
+    jobs.wait(10)
+    assert trials.topics == ["a", "b", "c"]
+
+
+def test_a_full_line_turns_people_away(store, trials, monkeypatch):
+    monkeypatch.setattr(jobs_module, "MAX_WAITING", 2)
+    jobs = Jobs(store, daily_limit=1000)
+    _start(jobs, "a", "b", "c", "d", "e")
     with pytest.raises(Busy):
-        jobs.start(DebateRequest("b", "both"))
-    assert store.calls_left(50) == 16  # reserved once
-    go.set()
+        jobs.start(DebateRequest("f", "both"))
+    jobs.shutdown()
+
+
+def test_the_line_and_its_keys_are_only_in_memory(store, trials, caplog):
+    caplog.set_level(logging.DEBUG)
+    jobs = Jobs(store, daily_limit=0)
+    ids = _start(jobs, "a", "b", "c", "d", ai=AI)
+    with store._engine.begin() as db:
+        saved = str(db.execute(select(store_module._debates)).all())
+    assert "waiting" in saved and KEY not in saved and KEY not in caplog.text
+    trials.end("a")
+    _until(lambda: len(trials.began) == 4)
+    assert trials.began[-1][1]["api_key"] == KEY and jobs.place(ids[3]) is None
+    trials.end("b", "c", "d")
     jobs.wait(10)
-    assert store.get(first).status == "failed" and store.calls_left(50) == 50
-    jobs.start(DebateRequest("c", "both"))  # free again
+
+
+def test_shutting_down_ends_the_line_too(store, trials):
+    jobs = Jobs(store, daily_limit=1000)
+    ids = _start(jobs, "a", "b", "c", "d", "e")
+    jobs.shutdown()
+    assert [store.get(i).status for i in ids] == ["interrupted"] * 5 and store.calls_left(1000) == 1000
+    assert sorted(trials.topics) == ["a", "b", "c"]
+    with pytest.raises(Busy):
+        jobs.start(DebateRequest("f", "both"))
+
+
+def test_someone_in_line_waits_for_calls_that_may_come_back(store, trials):
+    """50 calls cover one trial at a time. Its unused calls are then enough for the next one."""
+    jobs = Jobs(store, daily_limit=50)
+    first, second = _start(jobs, "a", "b")
+    _until(lambda: trials.topics == ["a"])
+    assert jobs.place(second) == 1
+    trials.end("a", "b")
     jobs.wait(10)
+    assert trials.topics == ["a", "b"] and store.calls_left(50) == 50
+
+
+def test_someone_in_line_is_told_when_the_calls_are_gone(store, trials):
+    left = [50]
+    jobs = Jobs(store, daily_limit=1000, provider_calls_left=lambda: left[0])
+    ids = _start(jobs, "a", "b", "c", "d")
+    left[0] = 3
+    trials.end("a", "b", "c")
+    jobs.wait(10)
+    last = store.get(ids[3])
+    assert last.status == "failed" and "used up" in last.message and "d" not in trials.topics
+
+
+def test_a_visitors_own_key_need_not_wait_for_the_sites_calls(store, trials):
+    jobs = Jobs(store, daily_limit=50)
+    _start(jobs, "a", "b")  # b waits for the site's free calls
+    _start(jobs, "mine", ai=AI)
+    _until(lambda: "mine" in trials.topics)
+    assert "b" not in trials.topics
+    trials.end("a", "b", "mine")
+    jobs.wait(10)
+
+
+def test_the_line_survives_a_database_failure(store, trials, monkeypatch):
+    jobs = Jobs(store, daily_limit=1000)
+    ids = _start(jobs, "a", "b", "c", "d")
+    _until(lambda: len(trials.began) == 3)
+    _broken(monkeypatch, store, "begin", 2)
+    trials.end("a", "b", "c", "d")
+    jobs.wait(10)
+    assert trials.topics[-1] == "d" and store.get(ids[3]).status == "failed"
+
+
+def test_an_unexpected_error_does_not_block_the_line(store, trials, monkeypatch):
+    left = [lambda: 1000]
+    jobs = Jobs(store, daily_limit=1000, provider_calls_left=lambda: left[0]())
+    _start(jobs, "a", "b", "c", "d")
+    left[0] = lambda: left.__setitem__(0, lambda: 1000) or 1 / 0  # fails once
+    trials.end("a", "b", "c", "d")
+    jobs.wait(5)
+    assert trials.topics[-1] == "d"
+
+
+def test_an_ended_trial_that_could_not_be_saved_frees_its_place(store, trials, monkeypatch):
+    monkeypatch.setattr(jobs_module, "SAVE_WAITS", ())
+    jobs = Jobs(store, daily_limit=1000)
+    ids = _start(jobs, "a", "b", "c", "d")
+    _until(lambda: len(trials.began) == 3)
+    _broken(monkeypatch, store, "fail", 1)
+    trials.end("a")
+    _until(lambda: "d" in trials.topics)
+    assert store.get(ids[0]).status == "interrupted"
+    trials.end("b", "c", "d")
+    jobs.wait(10)
+
+
+def test_a_waiting_trial_reports_that_it_is_alive(store, trials, monkeypatch):
+    monkeypatch.setattr(jobs_module, "BEAT", 0.05)
+    monkeypatch.setattr(store_module, "SILENT", 2)
+    jobs = Jobs(store, daily_limit=1000)
+    ids = _start(jobs, "a", "b", "c", "d")
+    time.sleep(2.5)
+    store.interrupt_unfinished()  # as another copy of the site would
+    assert store.get(ids[3]).status == "waiting"
+    trials.end("a", "b", "c", "d")
+    jobs.wait(10)
+    assert trials.topics[-1] == "d"
+
+
+def test_the_places_count_for_all_copies_of_the_site(store, store_url, trials):
+    one, other = Jobs(store, daily_limit=1000), Jobs(Store(store_url), daily_limit=1000)
+    _start(one, "a", "b")
+    _start(other, "c", "d")
+    _until(lambda: len(trials.began) == 3)
+    time.sleep(0.2)
+    assert "d" not in trials.topics
+    trials.end("a", "b", "c", "d")
+    one.wait(10)
+    other.wait(10)
+    assert trials.topics[-1] == "d"
+
+
+def test_the_status_says_when_new_trials_must_wait(store, trials):
+    jobs = Jobs(store, daily_limit=1000)
+    assert not jobs.status()[1] and not jobs.working()
+    _start(jobs, "a", "b")
+    assert not jobs.status()[1] and jobs.working() and jobs.waiting() == 0
+    _start(jobs, "c")
+    assert jobs.status()[1]
+    _start(jobs, "d")
+    assert jobs.status()[1] and jobs.waiting() == 1
+    trials.end("a", "b", "c", "d")
+    jobs.wait(10)
+    assert not jobs.status()[1] and not jobs.working()
 
 
 @pytest.mark.parametrize("mode, needed", [("both", 34), ("pros", 21)])
@@ -215,9 +417,10 @@ def test_nothing_is_reserved_if_cleaning_up_fails(store, monkeypatch):
     assert store.calls_left(50) == 50
 
 
-def test_many_starts_at_the_same_moment_start_one_debate(store, monkeypatch):
-    go, gate, started = threading.Event(), threading.Barrier(8), []
-    _fake_run(monkeypatch, lambda *a, **k: go.wait(10) and 1 / 0)
+def test_many_starts_at_the_same_moment_start_only_three(store, monkeypatch):
+    go, gate, started, ran = threading.Event(), threading.Barrier(8), [], []
+    _fake_run(monkeypatch, lambda *a, **k: ran.append(1) or go.wait(10) and 1 / 0)
+    monkeypatch.setattr(jobs_module, "MAX_WAITING", 0)
     jobs = Jobs(store, daily_limit=1000)
     slow = store.create
     monkeypatch.setattr(store, "create", lambda *a: time.sleep(0.05) or slow(*a))  # widens the gap a missing lock leaves
@@ -233,7 +436,7 @@ def test_many_starts_at_the_same_moment_start_one_debate(store, monkeypatch):
         list(pool.map(press, range(8)))
     go.set()
     jobs.wait(10)
-    assert len(started) == 1
+    assert len(started) == len(ran) == 3
 
 
 def test_a_debate_reports_while_it_works_so_no_other_copy_ends_it(store, store_url, monkeypatch):
@@ -241,6 +444,8 @@ def test_a_debate_reports_while_it_works_so_no_other_copy_ends_it(store, store_u
     _fake_run(monkeypatch, lambda *a, **k: go.wait(10) and 1 / 0)
     monkeypatch.setattr(jobs_module, "BEAT", 0.05)
     monkeypatch.setattr(store_module, "SILENT", 2)
+    monkeypatch.setattr(jobs_module, "MAX_RUNNING", 1)
+    monkeypatch.setattr(jobs_module, "MAX_WAITING", 0)
     jobs, other = Jobs(store, daily_limit=100), Jobs(Store(store_url), daily_limit=100)
     debate_id = jobs.start(DebateRequest("x", "both"))
     time.sleep(2.5)  # one long step, without any progress
@@ -274,6 +479,7 @@ def test_an_idle_page_does_not_keep_the_database_awake(store, monkeypatch):
     monkeypatch.setattr(jobs_module, "now", lambda: clock[0])
     _fake_run(monkeypatch, lambda *a, **k: go.wait(10) and 1 / 0)
     jobs = Jobs(store, daily_limit=50)
+    monkeypatch.setattr(jobs_module, "MAX_RUNNING", 1)
     assert jobs.status() == (50, False)
     first = len(asked)
     for _ in range(20):
@@ -340,7 +546,7 @@ def test_shutting_down_counts_the_calls_made_since_the_last_sign_of_life(store, 
     jobs.shutdown()
     assert store.get(debate_id).status == "interrupted" and store.calls_left(50) == 41
     go.set()
-    jobs._thread.join(10)
+    Jobs.wait(jobs, 10)
 
 
 def test_shutting_down_without_a_database_is_quiet(store, monkeypatch):

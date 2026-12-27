@@ -92,7 +92,7 @@ def openrouter(monkeypatch):
     threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True).start()
     monkeypatch.setenv("OPENROUTER_API_KEY", "placeholder")
     point_to(monkeypatch, "openrouter", f"http://127.0.0.1:{server.server_port}")
-    monkeypatch.setattr(debate.config, "OPENROUTER_SPEED", None)  # full speed: nothing real is being called
+    monkeypatch.setattr(debate.config, "SPEEDS", {})  # full speed: nothing real is being called
     api.model = debate.config.get_llm("openrouter:fake/model:free")
     yield api
     server.shutdown()

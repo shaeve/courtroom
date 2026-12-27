@@ -195,7 +195,7 @@ This is the full report on the project: the problem, the ideas behind it, how ev
 | Model calls for each of those ten trials | 9 to 19, 16 on average | Counted by the program |
 | Time for each | 28 to 103 seconds, about 70 on average | Depends on how busy the free service is |
 | Links kept as support in four other trials, each passage compared with its point | 10 of 11 clearly support it | A small sample, judged by an AI assistant and not by a person |
-| Automatic tests | 545 on Windows; 587 where a real Postgres is available, as on GitHub | They test the program, not whether verdicts are true |
+| Automatic tests | 566 on Windows; 624 where a real Postgres is available, as on GitHub | They test the program, not whether verdicts are true |
 
 ### 1.3 The 30-second explanation
 
@@ -816,7 +816,7 @@ The engine (`debate/`) is about 2,400 lines of Python in 20 files. The website i
 
 - `max_searches(budget)`: half the budget, rounded up. The rest is kept for reading pages.
 - `get_llms`: builds the main model and any special model for a role.
-- `_openrouter_speed`: at most 18 calls a minute, a little under OpenRouter's limit of 20.
+- `SPEEDS`: one shared speed limit for each service. OpenRouter: 18 calls a minute, a little under its limit of 20. Gemini: 14, under its free limit of 15 (`debate/speed.py`).
 - `TESTED_METHODS`: remembers that the default model needs `json_schema`.
 
 One-sided modes double the replies and tool uses, and ask for up to 15 points.
@@ -939,9 +939,13 @@ Pages that ask for a login (401) or payment (402) are not tried with another rea
 
 Unknown fields are refused, so a visitor cannot ask for `deep` depth. `bad_input` writes its own message, because FastAPI's standard one repeats the input, which could contain a key.
 
-### `web/jobs.py`: one trial at a time
+### `web/jobs.py`: three trials at once and a line
 
-`Jobs.start` checks that nothing is running, reserves calls and starts a thread. `_work` runs the trial, saves each step, sends a sign of life every 30 seconds and stops it after 10 minutes. `status` remembers its answer, so that an open page does not keep a free database awake. `backup_ready` pauses the backup for an hour after its allowance runs out.
+`Jobs.start` checks that fewer than three trials run (`MAX_RUNNING`), reserves calls and starts a thread. Otherwise the trial joins the line, at most 10 (`MAX_WAITING`). `_keep_line` is one more thread that starts the next trial when a place is free. Order counts, with one exception: a trial that waits for the site's free calls lets one pass that uses a visitor's own key.
+
+The line is only in memory, because a waiting request can hold a visitor's key. The database gets the status `waiting`, never the key. So a restart ends the line, and the page says so.
+
+`_work` runs a trial, saves each step, sends a sign of life every 30 seconds and stops it after 10 minutes. `status` remembers its answer, so that an open page does not keep a free database awake. `backup_ready` pauses the backup for an hour after its allowance runs out.
 
 ### `web/store.py`: the database
 
@@ -1164,7 +1168,7 @@ The judge also said CON, so there is no warning. Final answer: **false, 95% conf
 
 | Question | Measured? | How |
 |---|---|---|
-| Does the program do what the code promises? | Yes | 545 automatic tests |
+| Does the program do what the code promises? | Yes | 566 automatic tests |
 | Is the verdict right for claims with a known answer? | A little | Ten claims, one model |
 | Does research help? | A little | The same claims without research |
 | Does a kept link support its point? | A little | 11 links in four trials, judged by an AI assistant |
@@ -1345,7 +1349,7 @@ If the judge and the count disagree, the report shows **both**. Hiding it would 
 | **Move new trials to a second free service** | The site keeps working | Its calls cannot be counted by us |
 | Pay | Always works | Strangers could spend my money |
 
-**A rule inside this decision:** a trial never changes models halfway, because then two different models would argue in one trial.
+**A rule inside this decision, changed on 27 December:** at first a trial never changed models halfway, so that two different models would not argue in one trial. Then a slow judge lost a whole trial. Now the backup goes on from the failed step, and the result names both models.
 
 #### 8. Which kind of website?
 
@@ -1371,7 +1375,7 @@ On five rumours, Tavily found pages on 1 to 5 fact-checking sites for each. Duck
 | The moderator checks the links, not the side | The side chose its own links and may defend them |
 | Quotes are matched word by word, not approximately | "Is" and "is not" look nearly the same to approximate matching |
 | The whole sentence is shown | Half a sentence can say the opposite |
-| One trial at a time | Free models allow about 20 calls a minute; two trials would slow each other down |
+| Three trials at once, then a line | At first only one ran, because free models allow about 20 calls a minute. That turned visitors away. Memory is no problem: five pretend trials at once added about 9 MB. The first real test of three at once failed: Gemini's free tier allows 15 calls a minute. Now all trials share a limit of 14, and three finished in about 190 seconds. More places would only make everybody slower |
 | A visitor's key stays in the browser tab | The safest key is one that is never stored |
 | Topics are limited to 2,000 characters | Enough for a pasted post or project description. A text over 300 characters also goes in full to both sides and the judge, because one sentence cannot hold it |
 | No JavaScript framework | About 680 lines in total do not need one, and nothing has to be built |
@@ -1485,7 +1489,7 @@ Each has the same shape: what was seen, how it was looked into, the cause, the f
 | Cost control | Tool limits | Also a hard limit on model calls, and a daily limit |
 | Busy model | The run failed | Waits, retries, backup model |
 | Use | Command line | Website, command line, LangGraph server |
-| Tests | 23 | 545 |
+| Tests | 23 | 566 |
 | Accuracy | Not measured | 8 of 10, small test |
 
 ### 13.3 Tests over time
@@ -1501,6 +1505,7 @@ Each has the same shape: what was seen, how it was looked into, the cause, the f
 | 26 Dec, 22:23 | 507 |
 | 27 Dec, after quotes from pasted texts | 536 |
 | 27 Dec, after the backup in the middle of a trial | 545 |
+| 27 Dec, after the waiting line | 566 |
 
 More tests do not mean a better product. They mean that more promises are checked after every change.
 
@@ -1509,7 +1514,7 @@ More tests do not mean a better product. They mean that more promises are checke
 | The first guide said | Now |
 |---|---|
 | The project is called DebateGraph | Courtroom |
-| 23 tests | 545 |
+| 23 tests | 566 |
 | Never run with a real model or the live web | Run many times, on two free models |
 | The default is a Claude model | A free Nemotron model, with Gemini as backup |
 | "Verified" means that the address appeared in a tool's output | The page was opened, and a supporting passage is on it |
@@ -1534,16 +1539,16 @@ For the AI services, the real client libraries talk to a small pretend server on
 
 | Area | Tests |
 |---|---|
-| Web API and long topics | 68 |
+| Web API and long topics | 70 |
 | Pages and quotes that support their points | 77 |
 | Choice of AI service and key | 56 |
-| Call limit, retries and backup model | 36 |
+| Call limit, retries and backup model | 39 |
 | Search and page reading | 27 |
-| Background trials | 26 |
+| Background trials | 40 |
 | Source evidence | 23 |
 | Going online | 23 |
 | Tool budget, 20; OpenRouter, 20 | 40 |
-| Saved trials and daily allowance | 19 |
+| Saved trials and daily allowance | 21 |
 | Website pages | 18 |
 | Server entry point | 16 |
 | Judge coverage, 13; SSRF guard, 13; fact-checks, 13 | 39 |
@@ -1552,9 +1557,9 @@ For the AI services, the real client libraries talk to a small pretend server on
 | A model for each agent, 10; safe for visitors, 10 | 20 |
 | Structured output, 5; model check, 5 | 10 |
 | Full flow, agent loop, one-sided modes, human review, tally, HTML | 12 |
-| **Total** | **536** |
+| **Total** | **566** |
 
-These come from 351 test functions in 27 files; many run with several inputs (**parametrised tests**). Where a real Postgres is available, the storage tests run a second time on it, which gives 587. GitHub Actions does this for every push. Each test is listed in [TEST_REPORT.md](TEST_REPORT.md).
+These come from 374 test functions in 27 files; many run with several inputs (**parametrised tests**). Where a real Postgres is available, the storage tests run a second time on it, which gives 624. GitHub Actions does this for every push. Each test is listed in [TEST_REPORT.md](TEST_REPORT.md).
 
 ### 14.3 Three tests worth describing in an interview
 
@@ -1799,7 +1804,7 @@ These companies change their free plans often. The numbers were checked from 25 
 | The judge is usually the same model as the debaters | It may like its own style. Set `DEBATE_JUDGE_MODEL` |
 | Only the first 8,000 characters of a page are read | Evidence further down is missed |
 | Links inside rebuttals are not checked | Trust the lists more than the rebuttals |
-| One trial at a time, about two free ones a day before the backup | Not ready for a crowd |
+| Three trials at once, about two free ones a day before the backup | Not ready for a crowd |
 | Agents may do no research of their own when a fact-check is found | Fast, but it repeats the fact-checker |
 | The models are not told the date | "Last month" can be misunderstood |
 | Nothing is saved for resuming | A broken trial starts again from zero |
@@ -1862,7 +1867,7 @@ I would not promise a number. The aim is to *know* the number.
 
 ### 19.4 Many live users
 
-**What would break first today:** one trial runs at a time inside the web process, and free calls cover about two trials a day.
+**What would break first today:** three trials run at once inside the web process, with a line in its memory, and free calls cover about two trials a day.
 
 ```mermaid
 flowchart LR
@@ -1881,7 +1886,7 @@ flowchart LR
 
 | Need | Change |
 |---|---|
-| More than one trial at once | A **queue** (such as Redis with workers). The web app only adds jobs; workers run them |
+| Many more trials at once, and a line that survives a restart | A **queue** outside the program (such as Redis with workers). The web app only adds jobs; workers run them |
 | Fairness | Accounts, or a limit for each visitor; a place in the queue |
 | The AI service's speed limit | One shared limiter for all workers, not one for each process |
 | Trials that survive a restart | Save checkpoints in Postgres (`PostgresSaver`) and continue |
@@ -2023,7 +2028,7 @@ Agentic AI: tool-using language model agents, organised as a workflow. The field
 The source check. It went through three versions, each after a real failure: address seen, page opened, passage found.
 
 **6. Is it online?**
-Yes, at https://courtroom-production.up.railway.app, on Railway with a Postgres database at Neon. It is free hosting: one trial at a time, and a small daily allowance that all visitors share.
+Yes, at https://courtroom-production.up.railway.app, on Railway with a Postgres database at Neon. It is free hosting: three trials at once, then a waiting line, and a small daily allowance that all visitors share.
 
 **7. How is this different from asking a chat assistant with web search?**
 It must argue against itself, its quotations are checked by code, and it rules on each point. A chat assistant is faster. I haven't compared the two in a test.
@@ -2159,7 +2164,7 @@ People would compare two answers without knowing which system wrote them, and ra
 ### Engineering
 
 **48. How do you test it without a real model?**
-A pretend chat model with fixed answers, inside the real graph. 545 tests, no key and no internet.
+A pretend chat model with fixed answers, inside the real graph. 566 tests, no key and no internet.
 
 **49. What do your tests not show?**
 Whether verdicts are right, and how it behaves under many users.
@@ -2318,11 +2323,11 @@ A test with 100 claims. Without it I can't tell whether any other change helps.
 | **Provider failover** | New trials move from OpenRouter to Gemini when the free calls are gone |
 | **SSRF defence** | The server refuses internal addresses |
 | **Prompt-injection defence** | Web text is marked as data, and tools are harmless |
-| **500+ tests** | 545 on a normal computer, 587 at GitHub with Postgres |
+| **500+ tests** | 566 on a normal computer, 624 at GitHub with Postgres |
 
 - **Q: Why does it have to be atomic?** Two visitors could both see "34 left" and both start.
 - **Q: Is it deployed?** Yes, on Railway, with Postgres at Neon. GitHub runs the tests and tries the image with every push.
-- **Q: 587 or 545?** The storage tests run a second time where Postgres is available.
+- **Q: 624 or 566?** The storage tests run a second time where Postgres is available.
 
 ---
 

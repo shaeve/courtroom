@@ -91,7 +91,7 @@ def test_reading_a_debate_that_went_silent_calls_it_interrupted(store, clock):
 
 def test_a_copy_ends_its_own_debate_at_once(store):
     mine, theirs = _new(store, 20), _new(store, 20)
-    store.interrupt_unfinished(own=mine)
+    store.interrupt_unfinished(own=[mine])
     assert store.get(mine).status == "interrupted" and store.get(theirs).status == "running"
 
 
@@ -130,6 +130,27 @@ def test_old_debates_are_deleted(store, clock):
     clock[0] += 2 * 86400
     store.delete_old()
     assert store.get(old) is None and store.get(recent)
+
+
+def test_a_waiting_debate_reserves_its_calls_when_it_begins(store, clock):
+    one = store.create("x", "both", 0, 50, "waiting")
+    assert store.get(one).status == "waiting" and not store.running() and store.calls_left(50) == 50
+    clock[0] += 60
+    store.still_waiting([one])
+    assert store.begin(one, 60, 50) is False and store.get(one).status == "waiting"
+    assert store.begin(one, 34, 50) and store.running() == 1 and store.calls_left(50) == 16
+    assert store.get(one).created == clock[0]  # the time limit and the page's clock count from here
+    assert store.begin(one, 10, 50) is None and store.calls_left(50) == 16  # only once
+    store.fail(one, "m", 4)
+    assert store.calls_left(50) == 46
+
+
+def test_a_waiting_debate_that_went_silent_is_interrupted(store, clock):
+    one, two = (store.create("x", "both", 0, 50, "waiting") for _ in range(2))
+    clock[0] += 91
+    assert store.get(one).status == "interrupted"
+    store.interrupt_unfinished()
+    assert store.get(two).status == "interrupted" and store.begin(two, 34, 50) is None and store.calls_left(50) == 50
 
 
 def test_ids_cannot_be_guessed(store):

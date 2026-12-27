@@ -5,15 +5,16 @@ from __future__ import annotations
 import secrets
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Collection, Iterator
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from typing import Any, NamedTuple
 
-from sqlalchemy import JSON, Column, Connection, Float, Integer, MetaData, String, Table, Text, create_engine, delete, or_, select, update
+from sqlalchemy import JSON, Column, Connection, Float, Integer, MetaData, String, Table, Text, create_engine, delete, func, or_, select, update
 from sqlalchemy.dialects import postgresql, sqlite
 
 KEEP_DAYS = 30
+OPEN = ("waiting", "running")
 SILENT = 90  # seconds without a sign of life, after which a running debate counts as dead
 now = time.time  # replaced in tests
 
@@ -23,7 +24,7 @@ _debates = Table(
     Column("id", String(40), primary_key=True),
     Column("topic", Text, nullable=False),
     Column("mode", String(8), nullable=False),
-    Column("status", String(12), nullable=False),  # running, done, failed or interrupted
+    Column("status", String(12), nullable=False),  # waiting, running, done, failed or interrupted
     Column("steps", JSON, nullable=False),
     Column("result", JSON),
     Column("report", Text),
@@ -95,24 +96,45 @@ class Store:
         with self._engine.begin() as db:
             yield db
 
-    def create(self, topic: str, mode: str, reserve: int, limit: int) -> str | None:
-        """Save a new debate and reserve its calls, or return None if too few are left today."""
+    def create(self, topic: str, mode: str, reserve: int, limit: int, status: str = "running") -> str | None:
+        """Save a new debate and reserve its calls, or return None if too few are left today. One in line reserves none yet."""
         day, debate_id = today(), secrets.token_urlsafe(16)
         with self._db() as db:
-            if reserve:
-                insert = (postgresql if db.dialect.name == "postgresql" else sqlite).insert
-                db.execute(insert(_days).values(day=day, calls=0).on_conflict_do_nothing())
-                # One statement both checks and takes, so two starts in the same moment cannot pass the limit.
-                taken = db.execute(update(_days).where(_days.c.day == day, _days.c.calls + reserve <= limit)
-                                   .values(calls=_days.c.calls + reserve))
-                if not taken.rowcount:
-                    return None
-            db.execute(_debates.insert().values(id=debate_id, topic=_clean(topic), mode=mode, status="running", steps=[], day=day,
+            if not self._reserve(db, day, reserve, limit):
+                return None
+            db.execute(_debates.insert().values(id=debate_id, topic=_clean(topic), mode=mode, status=status, steps=[], day=day,
                                                 reserved=reserve, used=0, created=now(), seen=now()))
         return debate_id
 
+    @staticmethod
+    def _reserve(db: Connection, day: str, calls: int, limit: int) -> bool:
+        if not calls:
+            return True
+        insert = (postgresql if db.dialect.name == "postgresql" else sqlite).insert
+        db.execute(insert(_days).values(day=day, calls=0).on_conflict_do_nothing())
+        # One statement both checks and takes, so two starts in the same moment cannot pass the limit.
+        return bool(db.execute(update(_days).where(_days.c.day == day, _days.c.calls + calls <= limit)
+                               .values(calls=_days.c.calls + calls)).rowcount)
+
+    def begin(self, debate_id: str, reserve: int, limit: int) -> bool | None:
+        """A waiting debate's turn. False if too few calls are left, None if it is not waiting any more."""
+        day = today()
+        with self._db() as db:
+            begun = db.execute(update(_debates).where(_debates.c.id == debate_id, _debates.c.status == "waiting").values(
+                status="running", day=day, reserved=reserve, created=now(), seen=now()))
+            if not begun.rowcount:
+                return None
+            if not self._reserve(db, day, reserve, limit):
+                db.rollback()
+                return False
+        return True
+
+    def still_waiting(self, debate_ids: Collection[str]) -> None:
+        with self._db() as db:
+            db.execute(update(_debates).where(_debates.c.id.in_(debate_ids), _debates.c.status == "waiting").values(seen=now()))
+
     def progress(self, debate_id: str, step: str, detail: str, used: int) -> None:
-        """Only the one background thread writes steps, so reading and then writing is safe.
+        """Only the debate's own thread writes its steps, so reading and then writing is safe.
 
         A debate that was marked interrupted keeps its count: that is what the day was charged.
         """
@@ -145,10 +167,10 @@ class Store:
         with self._db() as db:
             while True:
                 row = db.execute(select(_debates).where(_debates.c.id == debate_id)).first()
-                if row is None or row.status not in ("running", "interrupted"):
+                if row is None or row.status not in (*OPEN, "interrupted"):
                     return
                 spent = max(used, row.used)
-                change = values if row.status == "running" or values["status"] == "done" else {}
+                change = values if row.status in OPEN or values["status"] == "done" else {}
                 closed = db.execute(update(_debates).where(_debates.c.id == debate_id, _debates.c.status == row.status,
                                                            _debates.c.used == row.used).values(used=spent, **change))
                 if closed.rowcount:  # otherwise somebody changed it in between: look again
@@ -157,23 +179,23 @@ class Store:
             unused = held - min(spent, row.reserved)
             db.execute(update(_days).where(_days.c.day == row.day).values(calls=_days.c.calls - unused))
 
-    def running(self) -> bool:
-        """Is a debate running, in this or another copy of the site?"""
+    def running(self) -> int:
+        """How many debates run, in this and other copies of the site."""
         with self._db() as db:
-            return db.execute(select(_debates.c.id).where(_debates.c.status == "running", _debates.c.seen >= now() - SILENT)).first() is not None
+            return db.execute(select(func.count()).where(_debates.c.status == "running", _debates.c.seen >= now() - SILENT)).scalar_one()
 
-    def interrupt_unfinished(self, own: str | None = None) -> None:
-        """End what went silent, and `own`, which the caller knows is over. During an update another copy may still be working."""
-        over = or_(_debates.c.seen < now() - SILENT, _debates.c.id == own)
+    def interrupt_unfinished(self, own: Collection[str] = ()) -> None:
+        """End what went silent, and `own`, which the caller knows are over. During an update another copy may still be working."""
+        over = or_(_debates.c.seen < now() - SILENT, _debates.c.id.in_(own))
         with self._db() as db:
-            rows = db.execute(select(_debates.c.id, _debates.c.used).where(_debates.c.status == "running", over)).all()
+            rows = db.execute(select(_debates.c.id, _debates.c.used).where(_debates.c.status.in_(OPEN), over)).all()
         for row in rows:
             self.interrupt(row.id, row.used)
 
     def get(self, debate_id: str) -> Debate | None:
         with self._db() as db:
             row = db.execute(select(_debates).where(_debates.c.id == debate_id)).first()
-        if row and row.status == "running" and row.seen < now() - SILENT:
+        if row and row.status in OPEN and row.seen < now() - SILENT:
             self.interrupt(debate_id, row.used)
             return self.get(debate_id)
         return Debate(*[getattr(row, name) for name in Debate._fields]) if row else None
