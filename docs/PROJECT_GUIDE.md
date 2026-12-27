@@ -177,7 +177,7 @@ This is the full report on the project: the problem, the ideas behind it, how ev
 1. **Frame:** a moderator (an AI model) turns your text into one clear statement and writes search queries for both sides.
 2. **Look up fact-checks:** if it is a claim, code searches 12 known fact-checking and news sites first.
 3. **Research:** a PRO agent and a CON agent work at the same time. Each decides for itself what to search, which pages to open and when to stop, inside fixed limits.
-4. **Check the sources:** code throws away links that were never opened, then looks for a passage on each page, word for word, that supports the point.
+4. **Check the sources:** code throws away invented links and opens cited pages that nobody read, then looks for a passage on each page, word for word, that supports the point.
 5. **Rebut:** each side answers the other.
 6. **Judge:** the judge marks every point *stands*, *weakened* or *refuted*, and gives a winner, a rating and a confidence.
 7. **Recount:** plain code adds up the rulings and warns if the total disagrees with the judge.
@@ -195,7 +195,7 @@ This is the full report on the project: the problem, the ideas behind it, how ev
 | Model calls for each of those ten trials | 9 to 19, 16 on average | Counted by the program |
 | Time for each | 28 to 103 seconds, about 70 on average | Depends on how busy the free service is |
 | Links kept as support in four other trials, each passage compared with its point | 10 of 11 clearly support it | A small sample, judged by an AI assistant and not by a person |
-| Automatic tests | 698 on Windows; 768 where a real Postgres is available, as on GitHub | They test the program, not whether verdicts are true |
+| Automatic tests | 720 on Windows; 790 where a real Postgres is available, as on GitHub | They test the program, not whether verdicts are true |
 
 ### 1.3 The 30-second explanation
 
@@ -500,6 +500,7 @@ The backup was chosen the same way on 26 December:
 
 - **What:** sorts each cited link by what the tools *really did*.
 - **How:** opened by `fetch_page` → `source_urls`. Only seen in search results → `search_only_urls`. Neither → dropped.
+- **Then:** the program itself opens up to four pages for each side that points cite but nobody read (`open_cited` in `debate/sources.py`, 20 seconds in total, no AI call). A page that could be read moves to `source_urls`.
 - **Weakness:** it proves that the page was opened, not that it supports the point. The next algorithm adds that.
 
 #### Passage check (`check_links`, `find_passage`, `apply_checks`)
@@ -797,7 +798,7 @@ The `debate` package never imports `web`. The engine can be used without the web
 
 ## 8. Code walkthrough
 
-The engine (`debate/`) is about 2,800 lines of Python in 21 files. The website is about 1,000 lines of Python and 770 lines of HTML, CSS and JavaScript. The tests are about 5,500 lines. Each file has one job.
+The engine (`debate/`) is about 2,900 lines of Python in 22 files. The website is about 1,000 lines of Python and 770 lines of HTML, CSS and JavaScript. The tests are about 5,700 lines. Each file has one job.
 
 ### `main.py`: the command line
 
@@ -910,6 +911,12 @@ Pages that ask for a login (401) or payment (402) are not tried with another rea
 ### `debate/factcheck.py`: published fact-checks
 
 `find_fact_checks` searches 12 sites, including Snopes, PolitiFact, Full Fact, AFP, Alt News, BOOM, Factly and Africa Check. It keeps one page for each site and reads the first two. Both sides and the judge get the same pages, so that neither side has an advantage.
+
+### `debate/sources.py`: open the pages nobody read
+
+- `open_cited`: reads up to four pages for a side at the same time, for its strongest points first. A page that fails or is too slow changes nothing.
+- `with_opened`: such a page now counts as read.
+- `read_public`: refuses private addresses, like `fetch_page`.
 
 ### `debate/support.py`: is the passage on the page?
 
@@ -1169,7 +1176,7 @@ The judge also said CON, so there is no warning. Final answer: **false, 95% conf
 
 | Question | Measured? | How |
 |---|---|---|
-| Does the program do what the code promises? | Yes | 698 automatic tests |
+| Does the program do what the code promises? | Yes | 720 automatic tests |
 | Is the verdict right for claims with a known answer? | A little | Ten claims, one model |
 | Does research help? | A little | The same claims without research |
 | Does a kept link support its point? | A little | 11 links in four trials, judged by an AI assistant |
@@ -1375,6 +1382,7 @@ On five rumours, Tavily found pages on 1 to 5 fact-checking sites for each. Duck
 | Half of the tools are reserved for reading | In the first real trial, all of them went on searching, and no page was opened |
 | The moderator checks the links, not the side | The side chose its own links and may defend them |
 | Quotes are matched word by word, not approximately | "Is" and "is not" look nearly the same to approximate matching |
+| Every read page is checked for each point, not only the cited ones | Models sometimes name the wrong page. A page the point did not name counts only with a direct passage |
 | The whole sentence is shown | Half a sentence can say the opposite |
 | Three trials at once, then a line | At first only one ran, because free models allow about 20 calls a minute. That turned visitors away. Memory is no problem: five pretend trials at once added about 9 MB. The first real test of three at once failed: Gemini's free tier allows 15 calls a minute. Now all trials share a limit of 14, and three finished in about 190 seconds. More places would only make everybody slower |
 | A visitor's key stays in the browser tab | The safest key is one that is never stored |
@@ -1502,7 +1510,7 @@ Each has the same shape: what was seen, how it was looked into, the cause, the f
 | Cost control | Tool limits | Also a hard limit on model calls, and a daily limit |
 | Busy model | The run failed | Waits, retries, backup model |
 | Use | Command line | Website, command line, LangGraph server |
-| Tests | 23 | 698 |
+| Tests | 23 | 720 |
 | Accuracy | Not measured | 8 of 10, small test |
 
 ### 13.3 Tests over time
@@ -1521,6 +1529,7 @@ Each has the same shape: what was seen, how it was looked into, the cause, the f
 | 27 Dec, after the waiting line | 566 |
 | 27 Dec, after a review of the whole code | 634 |
 | 27 Dec, after a second review | 698 |
+| 27 Dec, after more points with a source | 720 |
 
 More tests do not mean a better product. They mean that more promises are checked after every change.
 
@@ -1529,7 +1538,7 @@ More tests do not mean a better product. They mean that more promises are checke
 | The first guide said | Now |
 |---|---|
 | The project is called DebateGraph | Courtroom |
-| 23 tests | 698 |
+| 23 tests | 720 |
 | Never run with a real model or the live web | Run many times, on two free models |
 | The default is a Claude model | A free Nemotron model, with Gemini as backup |
 | "Verified" means that the address appeared in a tool's output | The page was opened, and a supporting passage is on it |
@@ -1555,7 +1564,7 @@ For the AI services, the real client libraries talk to a small pretend server on
 | Area | Tests |
 |---|---|
 | Web API and long topics | 71 |
-| Pages and quotes that support their points | 83 |
+| Pages and quotes that support their points | 98 |
 | Choice of AI service and key | 63 |
 | Search and page reading | 60 |
 | Background trials | 49 |
@@ -1566,15 +1575,15 @@ For the AI services, the real client libraries talk to a small pretend server on
 | Tool budget, 20; OpenRouter, 20 | 40 |
 | Website pages | 23 |
 | Judge coverage and report, 34; SSRF guard, 13; fact-checks, 13 | 60 |
-| Command line, 29; accuracy script, 12 | 41 |
+| Command line, 29; accuracy script, 19 | 48 |
 | Calculator | 19 |
 | Server entry point | 16 |
 | A model for each agent, 10; safe for visitors, 13 | 23 |
 | Structured output, 5; model check, 5 | 10 |
 | Full flow, agent loop, one-sided modes, human review, tally, HTML | 14 |
-| **Total** | **698** |
+| **Total** | **720** |
 
-These come from 440 test functions in 28 files; many run with several inputs (**parametrised tests**). Where a real Postgres is available, the storage tests run a second time on it, which gives 768. GitHub Actions does this for every push. Each test is listed in [TEST_REPORT.md](TEST_REPORT.md).
+These come from 459 test functions in 29 files; many run with several inputs (**parametrised tests**). Where a real Postgres is available, the storage tests run a second time on it, which gives 790. GitHub Actions does this for every push. Each test is listed in [TEST_REPORT.md](TEST_REPORT.md).
 
 ### 14.3 Three tests worth describing in an interview
 
@@ -1655,7 +1664,7 @@ The style follows a reference picture that I chose: a cream page, thin black lin
 | Supports this | The page was read, and the passage shown is really on it |
 | Related page | About something similar, but no proof |
 | Page read, not checked | Opened, but the check did not work |
-| Search result only | Never opened |
+| Search result only | The page was not read: it could not be opened, or there was no room for it |
 | From the pasted text | The sentence is in the text on trial; nobody checked whether it is true |
 | No supporting source | Treat this point as an opinion |
 
@@ -2181,7 +2190,7 @@ People would compare two answers without knowing which system wrote them, and ra
 ### Engineering
 
 **48. How do you test it without a real model?**
-A pretend chat model with fixed answers, inside the real graph. 698 tests, no key and no internet.
+A pretend chat model with fixed answers, inside the real graph. 720 tests, no key and no internet.
 
 **49. What do your tests not show?**
 Whether verdicts are right, and how it behaves under many users.
@@ -2340,11 +2349,11 @@ A test with 100 claims. Without it I can't tell whether any other change helps.
 | **Provider failover** | New trials move from OpenRouter to Gemini when the free calls are gone |
 | **SSRF defence** | The server refuses internal addresses |
 | **Prompt-injection defence** | Web text is marked as data, and tools are harmless |
-| **500+ tests** | 698 on a normal computer, 768 at GitHub with Postgres |
+| **500+ tests** | 720 on a normal computer, 790 at GitHub with Postgres |
 
 - **Q: Why does it have to be atomic?** Two visitors could both see "34 left" and both start.
 - **Q: Is it deployed?** Yes, on Railway, with Postgres at Neon. GitHub runs the tests and tries the image with every push.
-- **Q: 768 or 698?** The storage tests run a second time where Postgres is available.
+- **Q: 790 or 720?** The storage tests run a second time where Postgres is available.
 
 ---
 

@@ -112,3 +112,32 @@ def test_the_summary_counts_instead_of_giving_percentages(go):
     text = summary(CLAIMS, go.folder)
     assert "1 of 2 right, 1 unsure, 0 wrong" in text and "Without research: 1 of 2 right, 0 unsure, 1 wrong" in text
     assert "own page was used for 1 of 2" in text and "[A](https://a.example/x)" in text
+
+
+def test_a_result_says_how_many_points_have_a_page_and_where_it_came_from():
+    state = _state()
+    state["pro_points"] = state["con_points"]
+    bare = Point(title="B", detail="d", evidence="e", strength=5)
+    state["con_points"] = [bare, bare.model_copy(update={"support": [Support(url="https://c.example", fit="direct", passage="w", origin="opened")]})]
+    found = details(state, CLAIMS[0])
+    assert found["points"] == {"total": 3, "supported": 2} and [link["origin"] for link in found["links"]] == ["cited", "opened"]
+
+
+def test_supported_points_are_added_up_also_for_older_results(go):
+    old = "| 1 | **T** | d | e | 5/10 | [1](https://a.example): \u201cwords\u201d |\n| 2 | **U** | d | e | 5/10 | unverified |"
+    go({"points": {"total": 10, "supported": 7}}, {"report": f"## Pros - x\n\n{old}\n\n## Judge's rulings\n\n| 1 | no point |"})
+    assert "Points with a supporting page: 8 of 12 (67%)." in summary(CLAIMS, go.folder)
+
+
+def test_only_so_many_claims_are_run_at_once(tmp_path):
+    asked = []
+    for _ in range(2):
+        run_all(CLAIMS, tmp_path, MODEL, debate=lambda claim: asked.append(claim) or {"model": MODEL, "rating": "false"}, alone=lambda claim: "true",
+                credits=lambda: 0, most=1)
+    assert asked == ["One", "Two"]
+
+
+@pytest.mark.parametrize("name", ["../x", "a/b", "", "C:x"])
+def test_the_folder_name_stays_inside_the_results(name):
+    with pytest.raises(SystemExit):
+        score_claims.main([MODEL, "--summary", "--into", name])

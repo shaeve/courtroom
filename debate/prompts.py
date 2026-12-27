@@ -83,6 +83,8 @@ For EVERY point and EVERY page it cites:
 - Say how it fits. direct: someone who reads only the passage would agree that it states the point's main claim, about the same
   things; the wording may differ and smaller details may be missing. related: it is about a similar or neighbouring subject, or
   gives only background. none: the page has no such passage; leave the passage empty.
+Then look at the pages that a point does NOT cite, above all for points that cite no page. If one of them directly supports the
+point, add an entry for it too. Leave such a page out if it would only be related or none.
 A page about something similar does not support a point: eggs are not milk, and one city is not a country. A program looks up
 every passage on its page, so an invented or changed one is useless.
 

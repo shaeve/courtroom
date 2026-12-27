@@ -49,7 +49,7 @@ def test_a_finished_debate_is_saved_completely(jobs, store):
     assert dict(debate.steps)["pro"] == "3 points"
     point = result["pro"][0]
     assert {"title", "detail", "evidence", "strength", "verified", "search_only", "support", "own_text", "ruling"} == set(point)
-    assert point["support"] == [{"url": point["verified"][0], "fit": "direct", "passage": point["support"][0]["passage"]}]
+    assert point["support"] == [{"url": point["verified"][0], "fit": "direct", "passage": point["support"][0]["passage"], "origin": "cited"}]
     assert point["support"][0]["passage"].startswith("page text for")
     assert point["ruling"]["outcome"] == "stands" and result["con"][0]["ruling"]["outcome"] == "refuted"
     assert result["verdict"]["winner"] == "pro" and result["tally"]["majority"] == "pro"

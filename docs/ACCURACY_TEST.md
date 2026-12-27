@@ -46,3 +46,18 @@ With two of two mixed claims rated too low, half-true claims may be a weak spot.
 - One run, one model. The default model has not taken this test.
 
 Run it with `python -m scripts.score_claims google_genai:gemini-3.5-flash-lite`. The claims are in [evaluation/claims.json](../evaluation/claims.json).
+
+## Second test: more points with a source (half done)
+
+On 27 December 2026 the program learned to open cited pages that nobody had read, and to check every read page for each point. The same ten claims are being run again, once each. Only claims 1 to 5 are done:
+
+| Claims 1 to 5 | Before | After |
+|---|---|---|
+| Points with a page that supports them | 19 of 39 | 21 of 32 |
+| Claims rated wrong | 0 | 0 |
+| Average time | 61 s | 49 s |
+
+- The trials also wrote fewer points, so the number of supported points hardly rose. One run for each claim says little, because every run differs.
+- In these five trials only the second part added links: four. All four fit their point.
+- One more trial, on free buses in Indian cities and with another search service, used the first part too. The two links it added were its only support for 10 points. One fit well and one was weak.
+- The rule set before the test still holds: if more than 1 in 10 of the added links are bad, checking the uncited pages is taken out again.

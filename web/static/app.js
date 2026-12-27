@@ -377,7 +377,7 @@ async function guidePage() {
       ["Supports this", "the page was read, and the passage shown was found on it word for word. An AI judged that it fits the point."],
       ["Related page", "the page is about something similar, but does not prove the point."],
       ["Page read, not checked", "the page was opened, but the check for this link did not work."],
-      ["Search result only", "the page was never opened."],
+      ["Search result only", "the page was not read, for example because it could not be opened."],
       ["From the pasted text", "the sentence is in the text that was put on trial, word for word. Nobody checked whether it is true. A pasted claim is never quoted as support for itself."],
       ["No supporting source", "nothing backs this point, so treat it as an opinion."]),
     el("h2", {}, "Use your own AI"),

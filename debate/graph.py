@@ -40,6 +40,7 @@ from debate.agents import _norm, ask_structured, build_tool_agent, run_agent, ve
 from debate.config import DEPTHS, DETAILED_CHART_MIN_POINTS, ROLES, get_llms, get_max_rounds, get_role_specs, max_searches
 from debate.schemas import DebatePlan, GateDecision, LinkChecks, Point, PointList, Turn, Verdict, match_rulings
 from debate.retry import SideStop, Stopped
+from debate.sources import open_cited, read_public, with_opened
 from debate.state import DebateInput, DebateState
 from debate.support import apply_checks, own_quotes
 from debate.tools import ALL_TOOLS, _untrusted
@@ -62,6 +63,7 @@ def default_checkpointer() -> MemorySaver:
 LONG_INPUT = 300  # characters; a longer input is also passed on in full, because one sentence cannot hold it
 MAX_TOPIC = 2000
 OWN_TEXT = "THE USER'S OWN TEXT"  # stands where a web page has its address
+MAX_CHECKED_PAGES = 8  # for each side, in one request
 NO_REBUTTAL = "(The model returned no rebuttal.)"
 SIDE_LABEL = {"pro": "pro_label", "con": "con_label"}
 SIDE_QUERIES = {"pro": "pro_queries", "con": "con_queries"}
@@ -125,13 +127,13 @@ def _page_text(url: str, texts: dict[str, str]) -> str:
 
 
 def _check_request(points: list[Point], urls: list[str], pages: dict[str, str], own: str = "") -> str:
-    """The points with the numbers of the pages they cite, then those pages. The user's own text is the last page, for every point."""
+    """The points with the numbers of the pages they cite, then all pages. The user's own text is the last page, for every point."""
     last = [str(len(urls) + 1)] if own else []
     cited = {n: ", ".join([str(urls.index(u) + 1) for u in p.source_urls if u in urls] + last) for n, p in enumerate(points, 1)}
     if own:
         urls, pages = [*urls, OWN_TEXT], pages | {OWN_TEXT: own}
-    claims = "\n\n".join(f"POINT {n} (cites page {cited[n]}): {p.title}\n{p.detail}\nEvidence: {p.evidence}"
-                         for n, p in enumerate(points, 1) if cited[n])
+    claims = "\n\n".join(f"POINT {n} (cites {'page ' + cited[n] if cited[n] else 'no page'}): {p.title}\n{p.detail}\nEvidence: {p.evidence}"
+                         for n, p in enumerate(points, 1))
     fake = re.compile(r"^\s*(?=(?:END OF )?PAGE \d|POINT \d)", re.I | re.M)  # a page must not look like several
     texts = "\n\n".join(f"PAGE {n}: {url}\n{fake.sub('> ', pages[url])}\nEND OF PAGE {n}" for n, url in enumerate(urls, 1))
     return f"{claims}\n\n{_untrusted(texts)}"
@@ -169,19 +171,23 @@ def build_graph(
     depth: str = "standard",
     hosted: bool = False,
     fact_checker: Callable[[str], list[dict]] | None = None,
+    page_reader: Callable[[str], str] | None = None,
 ):
     """Assemble and compile the debate graph. Pass fake models/tools in tests.
 
     `llm` plays every role that `role_llms` does not name ("pro", "con", "judge", "moderator").
     hosted=True is for LangGraph servers: the server supplies storage, callers may set only the
     DebateInput keys, and DEBATE_MAX_ROUNDS becomes a ceiling they cannot raise.
-    Published fact-checks are looked up for real only with the real tools; fake tools need a fake fact_checker.
+    Published fact-checks are looked up, and cited pages opened, for real only with the real tools; fake tools need a
+    fake fact_checker and page_reader.
     """
     if llm is None:
         llm, role_llms = get_llms(None, get_role_specs())
     llms = {role: (role_llms or {}).get(role, llm) for role in ROLES}
     if fact_checker is None:
         fact_checker = factcheck.find_fact_checks if tools is None else lambda claim: []
+    if page_reader is None and tools is None:
+        page_reader = read_public
     tools = list(tools) if tools is not None else list(ALL_TOOLS)
     cfg = DEPTHS[depth]
 
@@ -229,7 +235,7 @@ def build_graph(
     def fact_check(state: DebateState):
         return {"fact_checks": fact_checker(state["plan"].proposition)}
 
-    def check_links(side: str, points: list[Point], texts: dict[str, str], own: str, config: RunnableConfig) -> list[Point]:
+    def check_links(side: str, points: list[Point], texts: dict[str, str], extra: set[str], own: str, config: RunnableConfig) -> list[Point]:
         """Keep only the links whose page supports the point, and find quotes from the user's own text.
 
         By the moderator, because the side chose the links itself.
@@ -239,6 +245,9 @@ def build_graph(
         points = [p.model_copy(update={"support": [], "own_text": "", "source_urls": list(dict.fromkeys(first.setdefault(u.strip().rstrip("/"), u) for u in p.source_urls))})
                   for p in points]
         pages = {url: text for url in first.values() if (text := _page_text(url, texts))}
+        cited = {_norm(url) for url in pages}
+        pages |= {url: text for url, text in texts.items() if text and _norm(url) not in cited}  # models name the wrong page now and then
+        pages = dict(list(pages.items())[:MAX_CHECKED_PAGES])
         urls = list(pages)
         if not points or not (urls or own):
             return points
@@ -251,7 +260,7 @@ def build_graph(
         except Exception as exc:  # noqa: BLE001 - the debate is worth more than the check, and the links say "not checked"
             log.warning("The links of %s could not be checked: %s", side.upper(), type(exc).__name__)
             return points
-        return own_quotes(apply_checks(points, urls, pages, checks), checks, len(urls) + 1, own)
+        return own_quotes(apply_checks(points, urls, pages, checks, extra), checks, len(urls) + 1, own)
 
     def make_research_node(side: str):
         def research(state: DebateState, config: RunnableConfig):
@@ -301,7 +310,10 @@ def build_graph(
             points = sorted(points, key=lambda p: -p.strength)[:n_points]
             # A claim is never quoted: a pasted rumour would seem to support itself.
             own = state["question"][:MAX_TOPIC] if plan.kind != "claim" and len(state["question"]) > LONG_INPUT else ""
-            points = check_links(side, points, {c["url"]: c["text"] for c in checks if c["text"]} | run.texts, own, config)
+            extra = open_cited(points, page_reader) if page_reader else {}
+            points = with_opened(points, extra)
+            texts = {c["url"]: c["text"] for c in checks if c["text"]} | run.texts | extra
+            points = check_links(side, points, texts, set(extra), own, config)
             return {f"{side}_points": points, "tool_calls_total": run.tool_calls}
 
         return research

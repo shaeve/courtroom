@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from collections.abc import Collection
 
 from debate.schemas import LinkChecks, Point, Support
 
@@ -83,12 +84,19 @@ def find_passage(passage: str, page: str) -> str | None:
     return shown
 
 
-def apply_checks(points: list[Point], urls: list[str], pages: dict[str, str], checks: LinkChecks) -> list[Point]:
+def _bare(url: str) -> str:
+    return url.strip().rstrip("/")
+
+
+def apply_checks(points: list[Point], urls: list[str], pages: dict[str, str], checks: LinkChecks,
+                 extra: Collection[str] = ()) -> list[Point]:
     """Keep the links whose passage is really on the page. `urls` are the pages in the order they were numbered, from 1.
 
     "direct" stays in source_urls with its passage; "related" is listed only in `support`; the rest goes. A link the
-    checker said nothing about stays in source_urls without a passage, which means "not checked".
+    checker said nothing about stays in source_urls without a passage, which means "not checked". `extra` are the pages
+    that the program opened, not the researcher.
     """
+    opened = {_bare(url) for url in extra}
     answers = {}
     for check in checks.checks:
         if 1 <= check.page <= len(urls):
@@ -103,10 +111,18 @@ def apply_checks(points: list[Point], urls: list[str], pages: dict[str, str], ch
             for check in answers[number, url]:
                 passage = find_passage(check.passage, pages[url]) if check.fit != "none" else None
                 if passage:
-                    support.append(Support(url=url, fit=check.fit, passage=passage))
+                    origin = "opened" if _bare(url) in opened else "cited"
+                    support.append(Support(url=url, fit=check.fit, passage=passage, origin=origin))
                     if check.fit == "direct":
                         kept.append(url)
                     break
+        cited = {_bare(url) for url in point.source_urls}
+        for (asked, url), found in answers.items():  # a page the point did not name counts only with real, direct proof
+            if asked == number and _bare(url) not in cited:
+                passage = next((p for c in found if c.fit == "direct" and (p := find_passage(c.passage, pages[url]))), None)
+                if passage:
+                    kept.append(url)
+                    support.append(Support(url=url, fit="direct", passage=passage, origin="other"))
         result.append(point.model_copy(update={"source_urls": kept, "support": support}))
     return result
 

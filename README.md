@@ -41,7 +41,7 @@ Two AI researchers argue opposite sides with evidence from the live web. They an
 |---|---|
 | Supports this | The page was opened, and the quoted passage is on it word for word. An AI judged that it fits |
 | Related page | About something similar, but no proof |
-| Search result only | The page was never opened |
+| Search result only | The page was not read, for example because it could not be opened |
 | From the pasted text | A quote from your own text. Nobody checked whether it is true |
 | No supporting source | Treat the point as an opinion |
 | Stands, Weakened, Refuted | The judge's ruling on the point |
