@@ -1769,7 +1769,7 @@ These companies change their free plans often. The numbers were checked from 25 
 | uvicorn, httpx, python-dotenv | BSD 3-Clause |
 | psycopg (Postgres driver) | LGPL 3.0 |
 | AI models, search, web pages | Their owners' terms |
-| **This project** | **No licence file yet.** Others may read the code on GitHub, but have no clear permission to reuse it |
+| **This project** | **MIT** (the file `LICENSE`). Others may use, change and share it if they keep the licence text. Passages quoted from web pages belong to their publishers |
 
 ---
 
@@ -1899,7 +1899,7 @@ A simple calculation: at about 70 seconds for a trial, one worker finishes about
 | Feedback | A "this looks wrong" button. Those trials become new test claims |
 | Cost | A price for each trial, a monthly limit, cheap models for easy steps |
 | Security | Limits for each visitor, protection against bots, regular updates, changing keys |
-| Law and trust | A licence, terms, a privacy page, a way to ask for removal |
+| Law and trust | Terms, a privacy page, a way to ask for removal |
 | "Retraining" | There is no trained model. What needs regular renewal is the choice of model, the prompts and the test set |
 
 ### 19.6 A realistic order

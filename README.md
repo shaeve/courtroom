@@ -306,3 +306,7 @@ The live site runs on Railway from the `Dockerfile`, with its database at Neon. 
 | [LangGraph server](docs/LANGGRAPH_SERVER.md) | Running it with LangGraph's own server and Studio |
 | [Study guide](docs/STUDY_GUIDE.md) | A shorter guide, closer to the code |
 | [Plans](docs/plans/) | The design and the work plans, as written at the time |
+
+## Licence
+
+[MIT](LICENSE): you may use, change and share this project if you keep the licence text. The passages quoted from web pages in `evaluation/` and `docs/` belong to their publishers.
