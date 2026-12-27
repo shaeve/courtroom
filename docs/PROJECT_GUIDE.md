@@ -189,15 +189,16 @@ This is the full report on the project: the problem, the ideas behind it, how ev
    - [Difficult follow-ups](#difficult-follow-ups)
 - [22. Resume: the full project description](#22-resume-the-full-project-description)
    - [22.1 Basic facts](#221-basic-facts)
-   - [22.2 Descriptions in three lengths](#222-descriptions-in-three-lengths)
-   - [22.3 Every feature](#223-every-feature)
-   - [22.4 Every tool](#224-every-tool)
-   - [22.5 Every skill and method](#225-every-skill-and-method)
-   - [22.6 Numbers you can use](#226-numbers-you-can-use)
-   - [22.7 Resume lines by topic](#227-resume-lines-by-topic)
-   - [22.8 Explain the difficult words](#228-explain-the-difficult-words)
-   - [22.9 Example: how to tailor it](#229-example-how-to-tailor-it)
-   - [22.10 GitHub About text](#2210-github-about-text)
+   - [22.2 Resume entries, ready to copy](#222-resume-entries-ready-to-copy)
+   - [22.3 Descriptions in three lengths](#223-descriptions-in-three-lengths)
+   - [22.4 Every feature](#224-every-feature)
+   - [22.5 Every tool](#225-every-tool)
+   - [22.6 Every skill and method](#226-every-skill-and-method)
+   - [22.7 Numbers you can use](#227-numbers-you-can-use)
+   - [22.8 Resume lines by topic](#228-resume-lines-by-topic)
+   - [22.9 Explain the difficult words](#229-explain-the-difficult-words)
+   - [22.10 Example: how to tailor it](#2210-example-how-to-tailor-it)
+   - [22.11 GitHub About text](#2211-github-about-text)
 - [23. Demo script (3 to 5 minutes)](#23-demo-script-3-to-5-minutes)
 - [24. Glossary and references](#24-glossary-and-references)
    - [24.1 Glossary](#241-glossary)
@@ -2549,7 +2550,37 @@ This section describes the whole project for any role. It is much longer than a 
 | **Status** | Online on free hosting, with no known users yet |
 | **Size** | About 2,900 lines for the engine, 1,000 for the web server, 770 for the pages and 5,700 for tests |
 
-### 22.2 Descriptions in three lengths
+### 22.2 Resume entries, ready to copy
+
+Both entries are for any role. The numbers come from the code, the tests and the saved results.
+
+#### Detailed version
+
+> **Courtroom: Multi-Agent Fact-Checking and Debate System**
+> *Python, LangGraph, LangChain, Pydantic, FastAPI, PostgreSQL, SQLAlchemy, Docker, GitHub Actions, JavaScript*
+> Live: courtroom-production.up.railway.app | Code: github.com/shaeve/courtroom
+>
+> - Built a 10-node LangGraph workflow in which 2 tool-calling LLM agents research opposite sides of a claim in parallel, rebut each other, and an LLM judge rules on every point, with a weighted recount in code.
+> - Developed a citation check that opens cited pages and matches quoted passages word for word; in a 4-trial review, 10 of 11 accepted links clearly supported their point.
+> - Evaluated on 10 claims with published answers using Gemini 3.5 Flash Lite: 8 correct, 2 unsure, 0 wrong, compared with 6 correct, 1 unsure and 3 wrong for the same model without research.
+> - Limited each quick trial to at most 34 LLM calls through fixed budgets for replies, searches and tool use; test trials used 16 calls and 70 seconds on average.
+> - Built a FastAPI and PostgreSQL service that runs 3 trials at once with a queue of 10, and prevents race conditions in the daily call limit with one atomic SQL update.
+> - Added retries, timeouts, a shared rate limiter and checkpoint-based failover, so a backup model continues a trial from the failed step.
+> - Secured page fetching against SSRF and DNS rebinding, capped downloads at 2 MB and 30 seconds, and set a strict Content Security Policy.
+> - Wrote 720 automated tests that need no API key (790 runs with PostgreSQL) and deployed with Docker on Railway, behind a 4-job GitHub Actions pipeline.
+
+#### Short version
+
+> **Courtroom: Multi-Agent Fact-Checking System** | *Python, LangGraph, FastAPI, PostgreSQL, Docker*
+>
+> - Built and deployed a LangGraph system in which 2 tool-calling LLM agents debate a claim with live web evidence and an LLM judge rules on every point, with word-for-word citation checks; it got 8 of 10 test claims right and 0 wrong (same model without research: 6 right, 3 wrong), backed by 720 automated tests.
+
+**How to use them**
+- The detailed version has eight bullets. For a one-page resume, keep the three or four that fit the job best.
+- Keep "8 of 10" as it is. Don't change it to "80% accuracy", because ten claims are too few for that.
+- If someone asks about the 10 of 11: an AI assistant compared those links with their points, before the source change of 27 December.
+
+### 22.3 Descriptions in three lengths
 
 **One line**
 
@@ -2569,7 +2600,7 @@ This section describes the whole project for any role. It is much longer than a 
 >
 > It has 720 automatic tests that need no API key, and 790 run with a real PostgreSQL database. On a small test of ten claims with published answers, it got 8 right, 2 unsure and 0 wrong. The same model without research got 6 right, 1 unsure and 3 wrong.
 
-### 22.3 Every feature
+### 22.4 Every feature
 
 | Area | Features |
 |---|---|
@@ -2585,7 +2616,7 @@ This section describes the whole project for any role. It is much longer than a 
 | **Website** | Five pages, live steps, saved trials, a finished example, a report to download, light and dark, phone and computer |
 | **Ways to use it** | Website, command line, LangGraph server, Python import |
 
-### 22.4 Every tool
+### 22.5 Every tool
 
 | Group | Used here | For what |
 |---|---|---|
@@ -2601,7 +2632,7 @@ This section describes the whole project for any role. It is much longer than a 
 | **Hosting** | Docker, Railway, GitHub Actions | Image, live site, automatic checks |
 | **Other** | Git, GitHub, python-dotenv, Mermaid | Versions, settings, diagrams |
 
-### 22.5 Every skill and method
+### 22.6 Every skill and method
 
 | Area | Skills and methods | Where to show it |
 |---|---|---|
@@ -2619,7 +2650,7 @@ This section describes the whole project for any role. It is much longer than a 
 | **Problem solving** | Testing one step alone, changing one thing at a time, checking a review comment before fixing it | Section 12 |
 | **Writing** | README, project guide, accuracy report, test report | `docs/` |
 
-### 22.6 Numbers you can use
+### 22.7 Numbers you can use
 
 | Number | What it is | Say this with it |
 |---|---|---|
@@ -2633,7 +2664,7 @@ This section describes the whole project for any role. It is much longer than a 
 | 3 and 10 | Trials at once, and places in line | Set by hand, no load test |
 | 5 and 12 | AI services it can use, and fact-checking and news sites it searches | |
 
-### 22.7 Resume lines by topic
+### 22.8 Resume lines by topic
 
 Every line is about this project. Take three or four.
 
@@ -2665,7 +2696,7 @@ Every line is about this project. Take three or four.
 - Put the site online with Docker, Railway and Neon, with GitHub Actions running the tests and starting the image before each release.
 - Wrote 720 tests that run without API keys or internet, using a pretend chat model inside the real workflow.
 
-### 22.8 Explain the difficult words
+### 22.9 Explain the difficult words
 
 | Word | Simple meaning | A question you may get |
 |---|---|---|
@@ -2681,12 +2712,12 @@ Every line is about this project. Take three or four.
 | **Failover** | A second service takes over | Does it start again? No, it continues from the failed step |
 | **CI** | Automatic checks after each push | Did it ever help? Yes, it stopped a release on 27 December |
 
-### 22.9 Example: how to tailor it
+### 22.10 Example: how to tailor it
 
 1. Mark the main words in the job advert.
-2. Find the same areas in section 22.5.
-3. Take three or four lines from section 22.7, with the best fit first.
-4. List only the tools from section 22.4 that you can talk about.
+2. Find the same areas in section 22.6.
+3. Take three or four lines from section 22.8, with the best fit first.
+4. List only the tools from section 22.5 that you can talk about.
 5. Practise the matching questions in section 21.
 
 This is how one entry can look:
@@ -2699,7 +2730,7 @@ This is how one entry can look:
 > - Tested on 10 claims with published answers: 8 right, 2 unsure, 0 wrong, against 6 right and 3 wrong for the same model without research.
 > - Put it online with Docker and Railway, with 720 automatic tests that run before each release.
 
-### 22.10 GitHub About text
+### 22.11 GitHub About text
 
 > Two AI agents debate a claim with web evidence and a judge rules on every point. Small test: 8 of 10 right, 0 wrong. Live: courtroom-production.up.railway.app
 
