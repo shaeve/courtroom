@@ -78,7 +78,10 @@ def get_structured_method() -> str | None:
 
 
 def get_max_rounds() -> int:
-    return int(os.getenv("DEBATE_MAX_ROUNDS", "2"))
+    text = os.getenv("DEBATE_MAX_ROUNDS", "").strip() or "2"
+    if not text.isdecimal():
+        raise ValueError(f"DEBATE_MAX_ROUNDS must be a whole number such as 2, not {text!r}.")
+    return int(text)
 
 
 @dataclass(frozen=True)

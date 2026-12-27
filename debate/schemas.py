@@ -118,6 +118,11 @@ class Verdict(BaseModel):
     def incomplete(self) -> bool:
         return bool(self.unruled_points)
 
+    @property
+    def contradicts_itself(self) -> bool:
+        """PRO always argues that a claim is true, so a winner and a rating can clash."""
+        return (self.winner, (self.claim_rating or "").removeprefix("mostly ")) in {("pro", "false"), ("con", "true")}
+
 
 class Turn(BaseModel):
     """One rebuttal contribution, plus the tools used to fact-check."""

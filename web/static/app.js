@@ -28,7 +28,7 @@ async function api(path, body, seconds = 30) {
   try {
     reply = await fetch(path, { signal: AbortSignal.timeout?.(seconds * 1000),
       ...(body && { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }) });
-    data = await reply.json().catch((e) => { if (e.name === "TimeoutError") throw e; return {}; });
+    data = await reply.json().catch((e) => { if (reply.ok || e.name === "TimeoutError") throw e; return {}; });
   } catch (e) {
     throw new Problem(e.name === "TimeoutError" ? "The site is taking too long to answer. Please try again in a minute."
       : "Can't reach the site. Check your connection and try again.", 0);
@@ -82,6 +82,10 @@ async function whileBusy(button, text, work) {
   try { await work(); } finally { button.disabled = false; button.textContent = before; }
 }
 
+let starting = false; // a trial was asked for, and the site has not answered yet
+let notStarted = ""; // why it could not start, if the visitor was elsewhere when the answer came
+const onStartPage = () => location.pathname === "/" && !location.hash;
+
 async function startPage(mine) {
   const again = session.get("again", null) || {};
   let mode = again.mode || "both";
@@ -100,20 +104,29 @@ async function startPage(mine) {
   const answer = el("div");
   const button = el("button", { class: "go" }, "Start the trial");
   const ai = session.get("ai", null);
+  if (starting) { button.disabled = true; button.textContent = "Starting"; }
+  if (notStarted) { answer.append(message(notStarted)); notStarted = ""; }
   const submit = (event) => {
     event.preventDefault();
+    if (starting) return;
     whileBusy(button, "Starting", async () => {
       answer.replaceChildren();
       const words = topic.value.trim();
       if (!words) { answer.replaceChildren(message("Write a topic first.")); topic.focus(); return; }
       if (size() > MAX_TOPIC) { answer.replaceChildren(message(`Your text is ${(size() - MAX_TOPIC).toLocaleString("en")} characters too long.`)); topic.focus(); return; }
+      starting = true;
       try {
         const { id } = await api("/api/debates", { topic: words, mode, ...(ai && { ai }) }, 60);
         session.set("again", null);
         saved.add({ id, topic: words, started: Date.now(), running: true });
-        open(`/d/${id}`);
-        updateStatus();
-      } catch (problem) { answer.replaceChildren(message(problem.message)); updateStatus(); }
+        starting = false;
+        if (mine === view || onStartPage()) open(`/d/${id}`); else updateBar(); // somebody who went elsewhere is not pulled away
+      } catch (problem) {
+        starting = false;
+        if (mine === view) answer.replaceChildren(message(problem.message));
+        else { notStarted = problem.message; if (onStartPage()) route(false); else updateBar(); }
+      }
+      updateStatus();
     });
   };
   const examples = el("div");
@@ -225,7 +238,7 @@ async function debatePage(id, mine) {
   (async () => {
     for (;;) {
       await new Promise((go) => { const timer = setTimeout(go, POLL); wake = () => { clearTimeout(timer); go(); }; });
-      if (mine !== view || await look()) return;
+      try { if (mine !== view || await look()) return; } catch (e) { console.error(e); } // the trial goes on, so asking does too
     }
   })();
 }
@@ -278,11 +291,11 @@ async function settingsPage(mine) {
     answer.replaceChildren();
     try {
       const { ok, answer_format, errors } = await api("/api/check", { ai: { ...now, roles: {}, answer_format: null } }, 300);
-      if (!sameAi(current(), now)) return; // changed while we waited: this answer is about another choice
+      if (mine !== view || !sameAi(current(), now)) return; // left or changed while we waited: the key may be forgotten by now
       answerFormat = answer_format;
       if (ok) use("It works, and it is saved for this tab. Your next trial uses this AI.");
       else answer.replaceChildren(el("div", { class: "stack" }, message("This model can't run a trial. It must be able to use tools and fill in forms."), errors.map((e) => el("p", { class: "note" }, e))));
-    } catch (problem) { if (sameAi(current(), now)) answer.replaceChildren(message(problem.message)); }
+    } catch (problem) { if (mine === view && sameAi(current(), now)) answer.replaceChildren(message(problem.message)); }
   });
 
   const forget = () => {
@@ -422,6 +435,12 @@ async function checkRunning() {
 
 function updateBar() {
   const bar = $("bar");
+  if (notStarted) {
+    bar.hidden = false;
+    bar.replaceChildren(el("div", {}, el("b", {}, "Your trial did not start"), notStarted), el("a", { class: "chip", href: "/" }, "Try again"));
+    announce("Your trial did not start.");
+    return;
+  }
   const running = runningDebate();
   bar.hidden = !running || location.pathname === `/d/${running.id}` && !location.hash;
   if (!bar.hidden) bar.replaceChildren(el("div", {}, el("b", {}, short(running.topic)), "Your trial isn't finished yet"), el("a", { class: "chip", href: `/d/${running.id}` }, "Watch"));

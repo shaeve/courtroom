@@ -195,7 +195,7 @@ This is the full report on the project: the problem, the ideas behind it, how ev
 | Model calls for each of those ten trials | 9 to 19, 16 on average | Counted by the program |
 | Time for each | 28 to 103 seconds, about 70 on average | Depends on how busy the free service is |
 | Links kept as support in four other trials, each passage compared with its point | 10 of 11 clearly support it | A small sample, judged by an AI assistant and not by a person |
-| Automatic tests | 634 on Windows; 703 where a real Postgres is available, as on GitHub | They test the program, not whether verdicts are true |
+| Automatic tests | 698 on Windows; 768 where a real Postgres is available, as on GitHub | They test the program, not whether verdicts are true |
 
 ### 1.3 The 30-second explanation
 
@@ -582,8 +582,8 @@ Nothing was trained, so there is no training set, no validation split and no lab
 
 | Step | What it does | Where |
 |---|---|---|
-| Remove page furniture | Skips scripts, styles, menus, headers, footers, forms | `_TextExtractor` in `debate/web.py` |
-| Refuse non-text files | A PDF decoded as text is rubbish, so it goes to a second reader | `_fetch_plain` |
+| Remove page furniture | Skips scripts, styles, menus, site headers, footers, buttons | `_TextExtractor` in `debate/web.py` |
+| Refuse non-text files | A PDF decoded as text is rubbish, so it goes to a second reader | `_get_page` |
 | Limit size and time | Stops at 2 MB, counted before and after unpacking, and after 30 seconds in all | `MAX_DOWNLOAD_BYTES`, `PAGE_SECONDS` |
 | Mark as untrusted | Wraps web text so that the model treats it as data | `_untrusted` in `debate/tools.py` |
 | Drop ordinary news | Reuters and AP pages count only if they are labelled as fact-checks | `_is_fact_check` in `debate/factcheck.py` |
@@ -797,7 +797,7 @@ The `debate` package never imports `web`. The engine can be used without the web
 
 ## 8. Code walkthrough
 
-The engine (`debate/`) is about 2,700 lines of Python in 21 files. The website is about 1,000 lines of Python and 750 lines of HTML, CSS and JavaScript. The tests are about 5,300 lines. Each file has one job.
+The engine (`debate/`) is about 2,800 lines of Python in 21 files. The website is about 1,000 lines of Python and 770 lines of HTML, CSS and JavaScript. The tests are about 5,500 lines. Each file has one job.
 
 ### `main.py`: the command line
 
@@ -891,7 +891,7 @@ The main file. `build_graph` creates the agents, defines the ten nodes inside it
 
 - `web_search`: 6 results with title, address and a short text.
 - `fetch_page`: the first 8,000 characters of a page.
-- `calculator`: reads the sum with Python's `ast` module and allows only numbers and arithmetic. It never uses `eval`, which could run any code. Exponents above 100 and whole numbers above 10,000 bits are refused before they are computed, and so are infinite results.
+- `calculator`: reads the sum with Python's `ast` module and allows only numbers and arithmetic. It never uses `eval`, which could run any code. `%` means the remainder, so "50% + 10" is refused instead of answered wrongly. Exponents above 100 and whole numbers above 10,000 bits are refused before they are computed, and so are infinite results.
 - `_untrusted`: wraps web text in markers, and removes such markers from the text itself, so that a page cannot "close" the wrapper.
 
 Every tool returns text for the model and a separate record for the code: did it work, and which addresses did it touch? Tools never raise an error.
@@ -921,7 +921,7 @@ Pages that ask for a login (401) or payment (402) are not tried with another rea
 
 - `prompts.py`: all role texts in one place, so they can be read and compared.
 - `report.py`: `render_markdown` writes the downloadable report. Text from the web is escaped, so it cannot add links or pictures.
-- `errors.py`: `explain` turns an error into one line; `hide_keys` replaces every key in it.
+- `errors.py`: `explain` turns an error into one line; `hide_keys` replaces every key in it, also a partly hidden one. A reply that does not fit the form is never repeated, because it holds the visitor's topic.
 - `model_check.py`: `check_model` tries a tool and the judge's form with at most 6 calls. "Test connection" in Settings uses it.
 - `server.py`: `debate` and `debate_review`, named in `langgraph.json` for a LangGraph server.
 
@@ -1169,7 +1169,7 @@ The judge also said CON, so there is no warning. Final answer: **false, 95% conf
 
 | Question | Measured? | How |
 |---|---|---|
-| Does the program do what the code promises? | Yes | 634 automatic tests |
+| Does the program do what the code promises? | Yes | 698 automatic tests |
 | Is the verdict right for claims with a known answer? | A little | Ten claims, one model |
 | Does research help? | A little | The same claims without research |
 | Does a kept link support its point? | A little | 11 links in four trials, judged by an AI assistant |
@@ -1379,7 +1379,7 @@ On five rumours, Tavily found pages on 1 to 5 fact-checking sites for each. Duck
 | Three trials at once, then a line | At first only one ran, because free models allow about 20 calls a minute. That turned visitors away. Memory is no problem: five pretend trials at once added about 9 MB. The first real test of three at once failed: Gemini's free tier allows 15 calls a minute. Now all trials share a limit of 14, and three finished in about 190 seconds. More places would only make everybody slower |
 | A visitor's key stays in the browser tab | The safest key is one that is never stored |
 | Topics are limited to 2,000 characters | Enough for a pasted post or project description. A text over 300 characters also goes in full to both sides and the judge, because one sentence cannot hold it |
-| No JavaScript framework | About 680 lines in total do not need one, and nothing has to be built |
+| No JavaScript framework | About 770 lines in total do not need one, and nothing has to be built |
 | Exact package versions in `requirements.lock` | The host installs what was tested |
 
 ### 11.3 The main trade-offs in one table
@@ -1462,6 +1462,12 @@ Each has the same shape: what was seen, how it was looked into, the cause, the f
 **18. The visitor could not see what was judged.**
 *Symptom:* found in the same review. The moderator rewrites every topic as one statement, and the verdict is about that statement, but the page showed only the topic. *Fix:* "Statement on trial" is shown while the trial runs and beside the verdict. *Lesson:* show people the question that was really answered.
 
+**19. Whole pages were skipped as "forms".**
+*Symptom:* found in a second review, with test pages. A page kept only its title, but counted as read. *Cause:* the reader skipped everything inside a form, and some sites put the entire page in one. A menu that was never closed did the same. *Fix:* only buttons and lists of choices are skipped, an article always ends a menu, and a page with almost no text goes to the second reader. *Lesson:* "not empty" is not the same as "read".
+
+**20. A finished verdict could be thrown away.**
+*Symptom:* found in the same review. The judge missed one point and was asked again. If that second call failed, the whole trial failed. *Fix:* the first verdict is kept, with its warning. The second try for forgotten links works the same way. *Lesson:* an optional improvement must never cost what you already have.
+
 ---
 
 ## 13. How it improved
@@ -1496,7 +1502,7 @@ Each has the same shape: what was seen, how it was looked into, the cause, the f
 | Cost control | Tool limits | Also a hard limit on model calls, and a daily limit |
 | Busy model | The run failed | Waits, retries, backup model |
 | Use | Command line | Website, command line, LangGraph server |
-| Tests | 23 | 634 |
+| Tests | 23 | 698 |
 | Accuracy | Not measured | 8 of 10, small test |
 
 ### 13.3 Tests over time
@@ -1514,6 +1520,7 @@ Each has the same shape: what was seen, how it was looked into, the cause, the f
 | 27 Dec, after the backup in the middle of a trial | 545 |
 | 27 Dec, after the waiting line | 566 |
 | 27 Dec, after a review of the whole code | 634 |
+| 27 Dec, after a second review | 698 |
 
 More tests do not mean a better product. They mean that more promises are checked after every change.
 
@@ -1522,7 +1529,7 @@ More tests do not mean a better product. They mean that more promises are checke
 | The first guide said | Now |
 |---|---|
 | The project is called DebateGraph | Courtroom |
-| 23 tests | 634 |
+| 23 tests | 698 |
 | Never run with a real model or the live web | Run many times, on two free models |
 | The default is a Claude model | A free Nemotron model, with Gemini as backup |
 | "Verified" means that the address appeared in a tool's output | The page was opened, and a supporting passage is on it |
@@ -1548,30 +1555,30 @@ For the AI services, the real client libraries talk to a small pretend server on
 | Area | Tests |
 |---|---|
 | Web API and long topics | 71 |
-| Pages and quotes that support their points | 78 |
-| Choice of AI service and key | 57 |
-| Search and page reading | 55 |
-| Background trials | 48 |
+| Pages and quotes that support their points | 83 |
+| Choice of AI service and key | 63 |
+| Search and page reading | 60 |
+| Background trials | 49 |
 | Call limit, retries and backup model | 40 |
 | Going online | 26 |
-| Source evidence | 24 |
+| Source evidence | 36 |
 | Saved trials and daily allowance | 24 |
 | Tool budget, 20; OpenRouter, 20 | 40 |
-| Website pages | 20 |
-| Judge coverage, 16; SSRF guard, 13; fact-checks, 13 | 42 |
-| Command line, 17; accuracy script, 12 | 29 |
-| Calculator | 17 |
+| Website pages | 23 |
+| Judge coverage and report, 34; SSRF guard, 13; fact-checks, 13 | 60 |
+| Command line, 29; accuracy script, 12 | 41 |
+| Calculator | 19 |
 | Server entry point | 16 |
 | A model for each agent, 10; safe for visitors, 13 | 23 |
 | Structured output, 5; model check, 5 | 10 |
 | Full flow, agent loop, one-sided modes, human review, tally, HTML | 14 |
-| **Total** | **634** |
+| **Total** | **698** |
 
-These come from 419 test functions in 28 files; many run with several inputs (**parametrised tests**). Where a real Postgres is available, the storage tests run a second time on it, which gives 703. GitHub Actions does this for every push. Each test is listed in [TEST_REPORT.md](TEST_REPORT.md).
+These come from 440 test functions in 28 files; many run with several inputs (**parametrised tests**). Where a real Postgres is available, the storage tests run a second time on it, which gives 768. GitHub Actions does this for every push. Each test is listed in [TEST_REPORT.md](TEST_REPORT.md).
 
 ### 14.3 Three tests worth describing in an interview
 
-- **Many starts at once:** several threads start a trial in the same moment, and exactly one must win.
+- **Many starts at once:** several threads start a trial in the same moment, and exactly three must get a place.
 - **The key is nowhere:** after a trial with a visitor's key, the database and the log are searched for it.
 - **Hostile text:** a topic and points with HTML in them must appear as plain text.
 
@@ -1921,9 +1928,9 @@ A simple calculation: at about 70 seconds for a trial, one worker finishes about
 
 | When | What | Why first |
 |---|---|---|
-| First week | Put it online; add a limit for each visitor | Real use shows real problems |
+| First week | Add a limit for each visitor | The site is online, and one person can use up the day |
 | Next | 100 claims, three runs each; tell the models the date | Everything else depends on measuring |
-| Then | Rank sources; time limit for pages | Biggest visible weaknesses |
+| Then | Rank sources by how reliable they are | Biggest visible weakness |
 | Later | Queue, workers, saved checkpoints | Only when people really wait |
 | Last | A small trained link checker | Needs labelled data |
 
@@ -2174,7 +2181,7 @@ People would compare two answers without knowing which system wrote them, and ra
 ### Engineering
 
 **48. How do you test it without a real model?**
-A pretend chat model with fixed answers, inside the real graph. 634 tests, no key and no internet.
+A pretend chat model with fixed answers, inside the real graph. 698 tests, no key and no internet.
 
 **49. What do your tests not show?**
 Whether verdicts are right, and how it behaves under many users.
@@ -2220,7 +2227,7 @@ Run a real model and build the claim test much earlier. I built many features be
 Move trials into a queue with workers, share one speed limiter, cache pages and finished claims, and save checkpoints. The model calls would be the main cost.
 
 **62. What breaks first today?**
-The single trial slot, then the daily calls.
+The day's free calls, which cover only a few trials before the backup model takes over. Then the three places, with ten more in line.
 
 **63. How would you monitor it?**
 Failure rate, time for each step, calls, how many links are removed, and a small claim set that runs before each change.
@@ -2333,11 +2340,11 @@ A test with 100 claims. Without it I can't tell whether any other change helps.
 | **Provider failover** | New trials move from OpenRouter to Gemini when the free calls are gone |
 | **SSRF defence** | The server refuses internal addresses |
 | **Prompt-injection defence** | Web text is marked as data, and tools are harmless |
-| **500+ tests** | 634 on a normal computer, 703 at GitHub with Postgres |
+| **500+ tests** | 698 on a normal computer, 768 at GitHub with Postgres |
 
 - **Q: Why does it have to be atomic?** Two visitors could both see "34 left" and both start.
 - **Q: Is it deployed?** Yes, on Railway, with Postgres at Neon. GitHub runs the tests and tries the image with every push.
-- **Q: 703 or 634?** The storage tests run a second time where Postgres is available.
+- **Q: 768 or 698?** The storage tests run a second time where Postgres is available.
 
 ---
 

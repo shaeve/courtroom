@@ -196,7 +196,7 @@ In single-side modes (`pros` / `cons`) both research limits are **doubled** and 
 
 ## 2.3 Tech stack
 
-Python 3.12 to 3.14; LangGraph 1.3; LangChain 1.7 / langchain-core 1.9; LangChain clients for OpenRouter, Groq, Gemini, Claude and ChatGPT (chosen with `DEBATE_MODEL`); Pydantic 2.14; Tavily (search, optional free key) with `ddgs` (DuckDuckGo) as the backup; `httpx` (HTTP); Firecrawl API (optional, deep page reading); `python-dotenv`; `pytest`; optional `langgraph-cli[inmem]` for the local server. Exact tested versions are in `TEST_REPORT.md`; `requirements.txt` pins only minimums (`>=`).
+Python 3.12 to 3.14; LangGraph 1.3; LangChain 1.7 / langchain-core 1.9; LangChain clients for OpenRouter, Groq, Gemini, Claude and ChatGPT (chosen with `DEBATE_MODEL`); Pydantic 2.14; Tavily (search, optional free key) with `ddgs` (DuckDuckGo) as the backup; `httpx` (HTTP); Firecrawl API (optional, deep page reading); `python-dotenv`; `pytest`; optional `langgraph-cli[inmem]` for the local server. Exact tested versions are in `TEST_REPORT.md`; `requirements.txt` gives each package a range, and `requirements.lock` the exact versions for the website.
 
 ## 2.4 File map
 
@@ -421,7 +421,7 @@ Reads a page's text. Flow:
 
 1. `validate_public_url(url)`: reject malformed URLs and impossible ports (such as `:99999`), non-http(s), unresolvable hosts, and any host where **any** resolved IP is not globally routable (`ipaddress.ip_address(ip).is_global` is False for private, loopback and link-local addresses).
 2. If `FIRECRAWL_API_KEY` is set, Firecrawl reads the page. (Never run live.)
-3. Otherwise, or if that fails, `httpx` reads it with **manual redirect handling** (up to 3 hops, each checked again), stops after 2 MB (also counted after unpacking) or 30 seconds, and turns the HTML into text without scripts, menus and forms. The connection itself goes through `_CheckedBackend`, which looks the host up once, checks every address, and connects to exactly the address it checked. That closes the DNS-rebinding gap an earlier version had.
+3. Otherwise, or if that fails, `httpx` reads it with **manual redirect handling** (up to 3 hops, each checked again), stops after 2 MB (also counted after unpacking) or 30 seconds, and turns the HTML into text without scripts, menus and buttons. A page with almost no text is given to the second reader too. The connection itself goes through `_CheckedBackend`, which looks the host up once, checks every address, and connects to exactly the address it checked. That closes the DNS-rebinding gap an earlier version had.
 4. If the site refuses our reader, or the address is a file such as a PDF, Tavily reads it. Pages that need a login (401) or payment (402) are left alone, and so are addresses we blocked.
 5. Output is clipped to **8000 characters** (`MAX_PAGE_CHARS`) and wrapped in untrusted markers. A failed, blocked or empty fetch is recorded as `ok: false` and proves no URL.
 
@@ -882,7 +882,7 @@ FastAPI serves a small API and plain HTML, CSS and JavaScript. A debate takes mi
 - `test_fetch_page_malformed_url_is_an_error_not_a_crash` (4 cases, including port `99999`): returns "Cannot fetch: ...".
 - `test_html_to_text_strips_scripts_and_nav`: script/nav text is removed, body text kept.
 
-**`test_graph.py` (11 tests)**
+**`test_graph.py` (13 tests)**
 1. `test_tool_agent_calls_tools_and_collects_urls`: the agent really calls `web_search` and records the URL it saw.
 2. `test_tool_budget_forces_final_answer`: budget 2 -> exactly 2 tool messages, then the forced final answer.
 3. `test_full_debate_pro_wins`: the integration test. Checks: plan kind is `claim`; point lists sorted by strength (9, 7, 5); made-up URLs stripped; 4 transcript turns for 2 rounds; gate log "continue" then "stop"; 6 rulings; tally says PRO, 3 standing vs 0; judge winner `pro`; at least 6 tool calls counted (parallel branches' reducer sums).
@@ -893,6 +893,8 @@ FastAPI serves a small API and plain HTML, CSS and JavaScript. A debate takes mi
 9. `test_human_review_abort_stops_before_research`: `plan_approved` is False; no verdict; no point extraction happened.
 10. `test_tally_weights_and_tie`: tie, weakened-vs-stands weighting, empty rulings.
 11. `test_report_contains_expected_sections`: all report sections and the claim rating appear.
+12. `test_an_edited_proposition_is_also_what_both_sides_search_for`: after an edit, both sides search for the new statement.
+13. `test_the_moderator_must_keep_the_meaning`: the moderator is told not to turn the topic around.
 
 ## 5.3 What the tests do NOT prove
 
@@ -940,10 +942,10 @@ The first test run had 22 pass and 1 fail: the full-debate test expected 6 rulin
 
 ## 6.3 Known limitations (be upfront about these)
 
-1. **Very few real runs.** Only a few real debates, all with one free model on one or two days (`FIRST_REAL_RUNS.md`). Firecrawl has never been called live.
+1. **Very few real runs.** Only a few real debates, with two free models, on a few days (`FIRST_REAL_RUNS.md`). Firecrawl has never been called live.
 2. **"Verified" means "a passage on the page was judged to support the point".** The passage is real, but the judging is done by a model, and not every detail is covered. URLs in rebuttal text are not checked at all.
 3. **Judge coverage is checked, judgement is not.** Code confirms that every point got a ruling, but nothing checks that a ruling is right. Matching is by title, so a judge that rewords titles can trigger a false "Incomplete verdict" warning.
-4. **By default one model plays debaters and judge**, so there may be self-preference or shared blind spots. `DEBATE_JUDGE_MODEL` sets a different judge, but no second free model has passed our checks yet.
+4. **By default one model plays debaters and judge**, so there may be self-preference or shared blind spots. `DEBATE_JUDGE_MODEL` sets a different judge. A second free model, from Gemini, has passed our checks, but debates with a mixed pair were not compared.
 5. **`strength` is self-rated by the arguing agent**; it can be inflated. The judge's weights partly correct for that but are also LLM-generated.
 6. **Rebuttals do not edit the point lists.** Rebuttal effects reach the verdict only because the judge reads the transcript.
 7. **Search quality depends on Tavily.** Without its key, `ddgs` (an unofficial scraper) is used and often finds no fact-checks. Neither has a source-reliability ranking or date filter here.
@@ -954,7 +956,7 @@ The first test run had 22 pass and 1 fail: the full-debate test expected 6 rulin
 12. **`MemorySaver` is not durable.** A run cannot be resumed after the process exits.
 13. **Only a tiny accuracy test.** Ten claims with published answers on one model: 8 right, 2 unsure, 0 wrong, against 6 right and 3 wrong without research. Too few for a percentage.
 14. **Two-sided framing can oversimplify** topics with more than two positions. The verdict is a structured summary of the evidence found, not ground truth.
-15. **English-only prompts**; **tiny quirk:** `--rounds 0` falls back to the default because of `max_rounds or get_max_rounds()`.
+15. **English-only prompts**.
 16. **The LangGraph server is only tested locally with a fake model.** It has no login or spending limit, so it must not be exposed publicly as it is. (The website is separate, and online.)
 
 ## 6.4 Future improvements (good answer to "what would you do next?")

@@ -9,6 +9,7 @@ from debate import web
 from debate.tools import fetch_page, web_search
 
 KEY = "tvly-placeholder"
+STORY = "<p>Rs 2,000 notes remain legal tender, the Reserve Bank of India said on Monday. They can still be exchanged at its offices.</p>"
 RESULT = {"title": "T", "url": "https://www.snopes.com/a", "content": "C", "score": 0.9}
 
 
@@ -126,7 +127,7 @@ def test_proxy_settings_cannot_bypass_the_check(web_api, lookups, monkeypatch):
 
 def test_a_page_is_read_directly_when_possible(web_api, this_machine_is_public, monkeypatch):
     monkeypatch.setenv("TAVILY_API_KEY", KEY)
-    web_api.pages["/"] = (200, {}, "<p>Body text.</p>")
+    web_api.pages["/"] = (200, {}, f"<p>Body text.</p>{STORY}")
     text, record = _call(fetch_page, url=web_api.url + "/")
     assert "Body text." in text and record["ok"] and web_api.requests == []
 
@@ -179,3 +180,38 @@ def test_a_file_that_is_not_text_goes_to_the_second_reader(web_api, this_machine
     ("fec0::1", False), ("::127.0.0.1", False), ("2606:4700::1111", True)])
 def test_private_addresses_in_unusual_forms_are_refused(address, public):
     assert web._is_public(address) is public
+
+
+@pytest.mark.parametrize("html", [
+    f"<title>Ministry</title><form id='aspnetForm'><input>{STORY}<button>Search</button></form>",
+    f"<title>News</title><nav><form><input></nav>{STORY}",
+    f"<title>News</title><nav><ul><li>Home</ul><article>{STORY}</article>"])
+def test_forms_and_unclosed_menus_do_not_hide_the_page(html):
+    text = web.html_to_text(html)
+    assert "remain legal tender" in text and "Search" not in text and "Home" not in text
+
+
+def test_the_headline_of_an_article_is_kept_and_the_sites_own_header_is_not():
+    text = web.html_to_text(f"<header>Site name</header><article><header><h1>The headline</h1></header>{STORY}</article><footer>Imprint</footer>")
+    assert "The headline" in text and "Site name" not in text and "Imprint" not in text
+
+
+def _pages(monkeypatch, page, second):
+    """`page` is what our reader finds, `second` what Tavily finds."""
+    monkeypatch.setenv("TAVILY_API_KEY", KEY)
+    monkeypatch.setattr(web, "_get_page", lambda url: (page, True))
+    asked = []
+    monkeypatch.setattr(web, "_fetch_with_tavily", lambda url, key: asked.append(url) or second)
+    return asked
+
+
+def test_a_page_with_only_a_title_is_given_to_the_second_reader(monkeypatch):
+    page = "<title>News app</title><div id=root>Loading...</div><script>x()</script>"
+    asked = _pages(monkeypatch, page, "The whole story, read by the second reader.")
+    assert web.read_page("https://a.example/") == "The whole story, read by the second reader." and len(asked) == 1
+    _pages(monkeypatch, page, "")
+    assert "Loading" in web.read_page("https://a.example/")  # a short page is better than none
+    _pages(monkeypatch, "<title>News app</title><script>x()</script>", "")
+    with pytest.raises(web.PageError, match="no readable text"):
+        web.read_page("https://a.example/")
+    assert _pages(monkeypatch, STORY, "other") == [] and "legal tender" in web.read_page("https://a.example/")

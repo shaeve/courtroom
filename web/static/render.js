@@ -88,6 +88,9 @@ function headline(r) {
   return r.plan.kind === "claim" && r.verdict.claim_rating ? `Rated ${r.verdict.claim_rating}` : winner;
 }
 
+// PRO always argues that a claim is true.
+const contradicts = (v) => ({ pro: ["false", "mostly false"], con: ["true", "mostly true"] }[v.winner] || []).includes(v.claim_rating);
+
 function warnings(r) {
   const total = r.pro.length + r.con.length;
   const missing = r.verdict.unruled_points.length;
@@ -95,6 +98,7 @@ function warnings(r) {
   return [
     missing > 0 && message(`Incomplete verdict: the judge gave no ruling on ${missing} of ${total} points. Treat this result with caution.`),
     r.tally.majority !== r.verdict.winner && message(`Counting the points favours ${counted[r.tally.majority]}, but the judge chose ${counted[r.verdict.winner]}. Read the rulings to see why.`),
+    r.plan.kind === "claim" && contradicts(r.verdict) && message(`The judge chose ${counted[r.verdict.winner]} but rated the claim ${r.verdict.claim_rating}. These do not fit together, so read the rulings before you rely on either.`),
   ];
 }
 

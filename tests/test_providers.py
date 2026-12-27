@@ -227,3 +227,9 @@ def test_no_credit_left_counts_as_used_up_so_the_backup_can_take_over(services):
     services.status, services.message = 402, "Insufficient credits"
     error = _fail(get_llm("openrouter:some-model"))
     assert is_used_up(error) and not is_busy(error)
+
+
+@pytest.mark.parametrize("shown", ["sk-proj-****WXYZ", "sk-proj-********************WXYZ", "sk-ab...WXYZ", "gsk_ab***yz", "****WXYZ", "AIzaSy\u2026WXYZ"])
+def test_a_partly_hidden_key_is_hidden_completely(shown):
+    text = explain(RuntimeError(f"Incorrect API key provided: {shown}. See the docs ... or ask."))
+    assert "WXYZ" not in text and "yz" not in text and "[hidden]" in text and text.endswith("See the docs ... or ask.")

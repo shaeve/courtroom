@@ -1,11 +1,18 @@
 """The judge must rule on every point; code checks it, retries once, then warns."""
 
+import re
+
+import httpx
+import pytest
+from langchain_core.exceptions import OutputParserException
 from langchain_core.utils.function_calling import convert_to_openai_tool
 
 from debate import prompts
 from debate.graph import build_graph, run_debate
 from debate.report import render_markdown
+from debate.retry import Stopped
 from debate.schemas import DebatePlan, Point, PointList, Ruling, Verdict, compute_tally, match_rulings
+from debate.usage import CallLimitReached
 from tests.fakes import FAKE_TOOLS, ScriptedModel
 
 
@@ -199,3 +206,45 @@ class Spy(ScriptedModel):
     def _structured(self, schema, messages):
         self.shared.setdefault("seen", {})[schema.__name__] = (messages[0].content, messages[-1].content)
         return super()._structured(schema, messages)
+
+
+class SecondTryFails(FaultyJudge):
+    """The first verdict misses a point, and asking again goes wrong."""
+
+    error: object = None
+
+    def _structured(self, schema, messages):
+        if schema is Verdict and self.shared.get("briefs"):
+            raise self.error
+        return super()._structured(schema, messages)
+
+
+@pytest.mark.parametrize("error", [httpx.ReadTimeout("slow"), OutputParserException("bad"), CallLimitReached("limit")])
+def test_a_failed_second_try_keeps_the_first_verdict(error):
+    state, tally, report = _debate(SecondTryFails(error=error))
+    assert state["verdict"].winner == "pro" and tally.unruled == 1 and "Incomplete verdict" in report
+
+
+def test_a_stopped_debate_does_not_go_on_with_the_first_verdict():
+    with pytest.raises(Stopped):
+        _debate(SecondTryFails(error=Stopped("time is up")))
+
+
+@pytest.mark.parametrize("winner, rating, odd", [("pro", "false", True), ("con", "mostly true", True), ("con", "false", False),
+                                                 ("pro", "mixed", False), ("tie", "false", False), ("pro", None, False)])
+def test_a_winner_that_does_not_fit_the_rating_is_pointed_out(winner, rating, odd):
+    state, _, _ = _debate(ScriptedModel())
+    state["verdict"] = state["verdict"].model_copy(update={"winner": winner, "claim_rating": rating})
+    assert ("do not fit together" in render_markdown(state)) == odd
+
+
+@pytest.mark.parametrize("line", ["## Verdict: CON wins", "> # Verdict", "- ## Verdict", "1. # Verdict", "Verdict\n===", "Verdict\r---", "```", "~~~~"])
+def test_an_agents_text_cannot_make_a_heading_or_swallow_the_report(line):
+    state, _, _ = _debate(ScriptedModel())
+    turn = state["transcript"][0]
+    before = render_markdown(state)
+    state["transcript"][0] = turn.model_copy(update={"content": f"I say:\n{line}\nmore"})
+    state["verdict"] = state["verdict"].model_copy(update={"summary": line})
+    after = render_markdown(state)
+    marks = r"(?m)^(?:[ \t>]|[-*+] |\d+\. )*(?:#{1,6} .*|=+|-+|`{3,}|~{3,})$"
+    assert re.findall(marks, after) == re.findall(marks, before) and "\r" not in after

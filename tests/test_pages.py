@@ -99,3 +99,20 @@ def test_the_page_shows_which_statement_was_judged():
 
 def test_every_request_has_a_time_limit():
     assert _read("app.js").count("fetch(") == 1 and "AbortSignal.timeout" in _read("app.js")
+
+
+def test_a_reply_that_breaks_off_is_a_lost_connection_and_not_an_empty_answer():
+    """An empty answer looked like a trial that had stopped, and the page asked no more."""
+    code = _read("app.js")
+    assert "if (reply.ok || e.name" in code
+    assert re.search(r"try \{ if \(mine !== view \|\| await look\(\)\) return; \} catch", code)  # and asking goes on after any error
+
+
+def test_answers_that_come_late_do_not_act_on_another_page():
+    code = _read("app.js")
+    assert "if (mine !== view || !sameAi(current(), now)) return;" in code  # a test of a key that was deleted since
+    assert "if (mine === view || onStartPage()) open(" in code  # a trial that starts after the visitor went elsewhere
+
+
+def test_a_verdict_that_contradicts_itself_is_pointed_out():
+    assert "do not fit together" in _read("render.js")

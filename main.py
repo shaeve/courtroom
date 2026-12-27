@@ -10,13 +10,21 @@ from __future__ import annotations
 import argparse
 import os
 import sys
+import threading
 import traceback
+from collections.abc import Callable
+from concurrent.futures import Future
+from functools import partial
 from pathlib import Path
+from typing import TypeVar
 
 from debate.errors import explain, hide_keys
 from debate.report import render_markdown
 from debate.runner import run
 from debate.usage import CallCounter
+
+T = TypeVar("T")
+INTERRUPTED = 130  # what shells expect after Ctrl+C
 
 
 def _progress(node: str, update: dict) -> None:
@@ -47,9 +55,15 @@ def _ask_human(payload: dict) -> object:
     print(f"Type: {payload['kind']}\nProposition: {payload['proposition']}")
     print(f"PRO: {payload['pro_label']}\nCON: {payload['con_label']}")
     answer = input("Enter = approve, type a new proposition to edit it (the sides and criteria above stay), 'n' = abort: ").strip()
-    if answer.lower() == "n":
+    if answer.lower() in ("n", "no"):
         return False
-    return answer or True
+    return True if answer.lower() in ("", "y", "yes") else answer
+
+
+def _rounds(text: str) -> int:
+    if not text.isdecimal() or int(text) == 0:
+        raise argparse.ArgumentTypeError("give a whole number above 0")
+    return int(text)
 
 
 def _any_language() -> None:
@@ -73,6 +87,23 @@ def _check_out(path: Path) -> str:
     return ""
 
 
+def _interruptible(work: Callable[[], T]) -> T:
+    """Do `work` in another thread, because Windows cannot interrupt the wait for two researchers with Ctrl+C."""
+    done: Future = Future()
+
+    def go() -> None:
+        try:
+            done.set_result(work())
+        except BaseException as exc:  # noqa: BLE001 - it is raised again below
+            done.set_exception(exc)
+
+    thread = threading.Thread(target=go, daemon=True)
+    thread.start()
+    while thread.is_alive():
+        thread.join(0.2)
+    return done.result()
+
+
 def main() -> int:
     _any_language()
     parser = argparse.ArgumentParser(description="Pro vs Con multi-agent debate with web research (LangGraph).")
@@ -80,7 +111,7 @@ def main() -> int:
     parser.add_argument("--mode", choices=["both", "pros", "cons"], default="both",
                         help="both = full debate + judge (default); pros / cons = one long detailed chart only.")
     parser.add_argument("--depth", choices=["quick", "standard", "deep"], default="standard", help="Research effort.")
-    parser.add_argument("--rounds", type=int, default=None, help="Max rebuttal rounds (default: DEBATE_MAX_ROUNDS or 2).")
+    parser.add_argument("--rounds", type=_rounds, default=None, help="Max rebuttal rounds (default: DEBATE_MAX_ROUNDS or 2).")
     parser.add_argument("--review", action="store_true", help="Pause after framing to approve or edit the proposition.")
     parser.add_argument("--out", type=Path, default=None, help="Write the Markdown report to this file.")
     args = parser.parse_args()
@@ -88,9 +119,10 @@ def main() -> int:
         print(f"--out: cannot write a report to {args.out} ({problem}). Give the name of a file.", file=sys.stderr)
         return 2
 
-    calls = CallCounter()
+    calls, stop = CallCounter(), threading.Event()
     try:
-        result = run(
+        result = _interruptible(partial(
+            run,
             args.question,
             calls=calls,
             mode=args.mode,
@@ -98,7 +130,12 @@ def main() -> int:
             max_rounds=args.rounds,
             on_update=_progress,
             on_interrupt=_ask_human if args.review else None,
-        )
+            stop=stop,
+        ))
+    except KeyboardInterrupt:
+        stop.set()
+        print(f"Stopped after {calls.count} model calls.", file=sys.stderr)
+        return INTERRUPTED
     except Exception as exc:
         if os.getenv("DEBATE_DEBUG") == "1":
             print(hide_keys(traceback.format_exc()), file=sys.stderr)
@@ -128,4 +165,9 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    code = main()
+    if code == INTERRUPTED:  # leave without waiting for calls that were already sent
+        sys.stdout.flush()
+        sys.stderr.flush()
+        os._exit(code)
+    sys.exit(code)

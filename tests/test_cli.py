@@ -1,5 +1,9 @@
+import _thread
 import json
+import signal
 import sys
+import threading
+import time
 
 import pytest
 
@@ -152,3 +156,45 @@ def test_any_language_can_be_printed_to_a_file(tmp_path):
     code = "import main; main._any_language(); print('\\u0939\\u093f\\u0928\\u094d\\u0926\\u0940')"
     done = subprocess.run([sys.executable, "-c", code], capture_output=True, env=os.environ | {"PYTHONIOENCODING": "cp1252", "PYTHONUTF8": "0"})
     assert done.returncode == 0 and "हिन्दी" in done.stdout.decode("utf-8")
+
+
+@pytest.mark.parametrize("typed, answer", [("", True), ("y", True), ("Yes ", True), ("n", False), ("NO", False), ("No tax on tea", "No tax on tea")])
+def test_yes_and_no_are_answers_and_not_topics(monkeypatch, typed, answer):
+    monkeypatch.setattr("builtins.input", lambda prompt: typed)
+    assert main._ask_human({"kind": "claim", "proposition": "p", "pro_label": "a", "con_label": "b"}) == answer
+
+
+@pytest.mark.parametrize("value", ["0", "-1", "two", "1.5"])
+def test_a_wrong_number_of_rounds_is_refused(monkeypatch, capsys, value):
+    monkeypatch.setattr(sys, "argv", ["main.py", "x", "--rounds", value])
+    with pytest.raises(SystemExit) as stopped:
+        main.main()
+    assert stopped.value.code == 2 and "whole number above 0" in capsys.readouterr().err
+    if value != "0":  # which gives the one round there always is
+        monkeypatch.setenv("DEBATE_MAX_ROUNDS", value)
+        with pytest.raises(ValueError, match="DEBATE_MAX_ROUNDS"):
+            debate.config.get_max_rounds()
+
+
+def test_a_blank_number_of_rounds_means_the_default(monkeypatch):
+    monkeypatch.setenv("DEBATE_MAX_ROUNDS", " ")
+    assert debate.config.get_max_rounds() == 2
+
+
+def test_ctrl_c_stops_both_sides_at_once(monkeypatch, capsys):
+    class Interrupted(ScriptedModel):
+        def _generate(self, messages, *args, **kwargs):
+            if self.tools_bound:
+                with lock:
+                    sent.append(1)
+                    if len(sent) == 2:  # both sides are at work
+                        _thread.interrupt_main(signal.SIGINT)
+                time.sleep(0.5)
+            return super()._generate(messages, *args, **kwargs)
+
+    sent, lock = [], threading.Lock()
+    began = time.monotonic()
+    assert _run_cli(monkeypatch, Interrupted()) == 130
+    assert time.monotonic() - began < 5 and "Stopped after" in capsys.readouterr().err
+    time.sleep(1)  # long enough for the next calls, if there were any
+    assert len(sent) == 2

@@ -393,7 +393,7 @@ class Jobs:
             self._changed.wait_for(lambda: not self._running and not self._line, seconds)
 
     def shutdown(self) -> None:
-        """The host is stopping us. A model call that was already sent is not waited for."""
+        """The host is stopping us. A model call that was already sent is not waited for: see __main__.py."""
         self._closing = True  # before the lock, so that nobody who queues for it starts anything
         with self._changed:
             waiting = [debate_id for debate_id, _ in self._line]

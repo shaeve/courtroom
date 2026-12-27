@@ -78,7 +78,7 @@ def find_passage(passage: str, page: str) -> str | None:
     shown = " ".join(page[first:last].split())
     if not before and near[0][0] != found[0][1]:
         shown = "\u2026 " + shown
-    if not after and near[-1][1] != found[-1][2]:
+    if not after and (near[-1][1] != found[-1][2] or page.endswith("\u2026")):  # a page we cut ends with it: see web.clip
         shown += " \u2026"
     return shown
 

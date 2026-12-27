@@ -1,10 +1,12 @@
 """Found in the first debate through the website: pages were opened, but no point kept a link to one."""
 
+import httpx
 import pytest
 from langchain_core.exceptions import OutputParserException
 
 from debate import graph as graph_module
 from debate import prompts, tools, web
+from debate.agents import verify_sources
 from debate.retry import Stopped
 from debate.graph import _check_request, run_debate
 from debate.report import _text, render_markdown
@@ -228,3 +230,34 @@ def test_a_reused_call_id_does_not_turn_a_search_result_into_a_read_page():
 
     run = run_agent(Agent(), "s", "t")
     assert run.urls_fetched == {"https://was.read"} and run.urls_in_search == {"https://only.seen"}
+
+
+@pytest.mark.parametrize("error, lost", [(httpx.ReadTimeout("slow"), False), (OutputParserException("bad"), False), (Stopped("over"), True)])
+def test_a_failed_second_try_for_links_keeps_the_points(error, lost):
+    class Model(NamesOnly):
+        links: bool = False
+
+        def _structured(self, schema, messages):
+            if schema is PointList and messages[-1].content == prompts.LINKS_RETRY:
+                raise error
+            return super()._structured(schema, messages)
+
+    if lost:
+        with pytest.raises(Stopped):
+            _run(Model())
+    else:
+        assert _run(Model())["verdict"]
+
+
+@pytest.mark.parametrize("cited, opened, same", [
+    ("https://x.org/a#part", "https://x.org/a", True), ("http://x.org/a", "https://x.org/a", True),
+    ("https://www.X.org/a/", "https://x.org/a", True), ("https://x.org/a", "https://www.x.org/a#top", True),
+    ("https://youtu.be/ABC", "https://youtu.be/abc", False), ("https://x.org/a?id=1", "https://x.org/a?id=2", False),
+    ("https://x.org:8080/a", "https://x.org/a", False), ("https://x.org/#/one", "https://x.org/#/two", False),
+    ("https://[bad", "https://x.org/a", False)])
+def test_the_same_page_is_known_by_other_spellings_and_another_page_is_not(cited, opened, same):
+    point = Point(title="t", detail="d", evidence="e", source_urls=[cited, cited], strength=5)
+    (read,) = verify_sources([point], {opened}, set())
+    assert read.source_urls == ([opened] if same else [])  # the address that was really opened
+    (seen,) = verify_sources([point], set(), {opened})
+    assert seen.search_only_urls == ([opened] if same else [])

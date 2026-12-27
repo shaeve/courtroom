@@ -88,7 +88,7 @@ def test_the_page_a_model_read_is_kept_for_the_check(monkeypatch):
     monkeypatch.setattr(web, "read_page", lambda url: "word " * 5000)
     monkeypatch.setattr(tools, "validate_public_url", lambda url: None)  # needs the internet
     record = fetch_page.invoke({"type": "tool_call", "id": "1", "name": "fetch_page", "args": {"url": A}}).artifact
-    assert record["text"] == ("word " * 5000)[:MAX_PAGE_CHARS]  # only what the model saw
+    assert record["text"] == ("word " * 5000)[:MAX_PAGE_CHARS].rstrip() + " \u2026"  # only what the model saw
 
 
 CLAIM = "bananas with milk cause fatal poisoning"
@@ -138,3 +138,19 @@ def test_a_second_answer_with_a_real_passage_counts(first):
 
 def test_a_missing_passage_may_be_null():
     assert LinkCheck.model_validate({"point": 1, "page": 1, "passage": None, "about": None, "fit": "none"}).passage == ""
+
+
+def test_a_sentence_cut_by_the_page_limit_is_shown_as_cut(monkeypatch):
+    start = "Filler sentence here. " * 400
+    end = "A post says vitamin C cures the common cold, which is false."
+    page = start[:MAX_PAGE_CHARS - 50] + ". " + end + " More text follows here." * 20
+    monkeypatch.setattr(web, "read_page", lambda url: page)
+    monkeypatch.setattr(tools, "validate_public_url", lambda url: None)
+    text = fetch_page.invoke({"type": "tool_call", "id": "1", "name": "fetch_page", "args": {"url": A}}).artifact["text"]
+    assert "false" not in text and find_passage("A post says vitamin C cures the common", text).endswith(" \u2026")
+
+
+@pytest.mark.parametrize("text, limit, clipped", [("one two", 7, "one two"), ("one two three", 9, "one two \u2026"), ("one two three", 7, "one two \u2026"),
+                                                  ("One. Two three", 6, "One. \u2026")])
+def test_a_cut_text_ends_with_a_whole_word_and_a_sign(text, limit, clipped):
+    assert web.clip(text, limit) == clipped

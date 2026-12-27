@@ -72,6 +72,8 @@ def _eval_node(node: ast.AST) -> float:
     if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)) and not isinstance(node.value, bool):
         return node.value
     if isinstance(node, ast.BinOp) and type(node.op) in _BIN_OPS:
+        if isinstance(node.op, ast.Mod) and isinstance(node.right, ast.UnaryOp):  # "50% + 10" would be the remainder of 50 and +10
+            raise ValueError("% gives the remainder; write a percentage as 50/100")
         left, right = _eval_node(node.left), _eval_node(node.right)
         if isinstance(node.op, ast.Pow) and abs(right) > _MAX_EXPONENT:
             raise ValueError("exponent too large")
@@ -102,6 +104,7 @@ def calculator(expression: str) -> tuple[str, dict]:
 
     Supports + - * / // % ** and parentheses. Use it for any statistic, percentage,
     cost or growth arithmetic instead of computing in your head.
+    % gives the remainder, so write 18% as 0.18 or 18/100.
     """
     try:
         # Formatting belongs in the try: a huge int overflows when converted to float.
@@ -148,10 +151,10 @@ def fetch_page(url: str) -> tuple[str, dict]:
         text = web.read_page(url)
     except Exception as exc:  # noqa: BLE001 - a tool must never crash the graph
         return _failed(f"Cannot fetch {url[:300]}: {web.why(exc)}")
-    clipped = text[:MAX_PAGE_CHARS] + ("\n...[truncated]" if len(text) > MAX_PAGE_CHARS else "")
-    page, record = _ok(_untrusted(f"URL: {url}\n\n{clipped}"), [url])
+    clipped = web.clip(text, MAX_PAGE_CHARS)
+    page, record = _ok(_untrusted(f"URL: {url}\n\n{clipped}" + ("\n...[truncated]" if len(text) > MAX_PAGE_CHARS else "")), [url])
     # How it begins is usually the title, to recognise the page by. The text is what the model saw, to check its links against.
-    return page, record | {"begins": " ".join(text.split())[:200], "text": text[:MAX_PAGE_CHARS]}
+    return page, record | {"begins": " ".join(text.split())[:200], "text": clipped}
 
 
 ALL_TOOLS = [web_search, fetch_page, calculator]

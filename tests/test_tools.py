@@ -62,3 +62,10 @@ def test_calculator_does_not_round_away_digits(expression, shown):
 @pytest.mark.parametrize("expression", ["(-8)**0.5", "1e308 * 10"])
 def test_calculator_refuses_results_that_are_no_ordinary_number(expression):
     assert calculator.invoke({"expression": expression}).startswith("Error")
+
+
+@pytest.mark.parametrize("expression", ["50% + 10", "50 % -3"])
+def test_a_percent_sign_is_not_silently_a_remainder(expression):
+    text = calculator.invoke({"expression": expression})
+    assert "Error" in text and "/100" in text
+    assert calculator.invoke({"expression": "17 % 5"}).endswith("= 2")

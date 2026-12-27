@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from typing import Sequence, TypeVar
+from urllib.parse import urlsplit
 
 from langchain_core.exceptions import OutputParserException
 from langchain_core.language_models.chat_models import BaseChatModel
@@ -221,22 +222,33 @@ def plain_text_history(messages: Sequence[BaseMessage]) -> list[BaseMessage]:
 
 
 def _norm(url: str) -> str:
-    return url.strip().rstrip("/").lower()
+    """The same for spellings of one address: http or https, www or not, a place on the page. Capitals in a path do matter."""
+    url = url.strip()
+    try:
+        parts = urlsplit(url)
+        host, port = (parts.hostname or "").removeprefix("www."), parts.port
+    except ValueError:
+        return url
+    if parts.scheme.lower() not in ("http", "https"):
+        return url
+    where = f"{host}:{port}" if port and port not in (80, 443) else host
+    place = f"#{parts.fragment}" if parts.fragment.startswith(("/", "!")) else ""  # some sites keep the page's name there
+    return where + parts.path.rstrip("/") + (f"?{parts.query}" if parts.query else "") + place
 
 
 def verify_sources(points: list, urls_fetched: set[str], urls_in_search: set[str]) -> list:
     """Split each point's cited URLs by what the tools really did (anti-hallucination).
 
     source_urls keeps only pages that were fetched successfully; search_only_urls gets those that
-    merely appeared in search results. Anything else is dropped.
+    merely appeared in search results. Anything else is dropped. Both list the address the tool used, once.
     """
-    fetched = {_norm(u) for u in urls_fetched}
-    searched = {_norm(u) for u in urls_in_search} - fetched
+    fetched = {_norm(u): u for u in urls_fetched}
+    searched = {_norm(u): u for u in urls_in_search if _norm(u) not in fetched}
     checked = []
     for p in points:
         checked.append(p.model_copy(update={
-            "source_urls": [u for u in p.source_urls if _norm(u) in fetched],
-            "search_only_urls": [u for u in p.source_urls if _norm(u) in searched],
+            "source_urls": list(dict.fromkeys(fetched[_norm(u)] for u in p.source_urls if _norm(u) in fetched)),
+            "search_only_urls": list(dict.fromkeys(searched[_norm(u)] for u in p.source_urls if _norm(u) in searched)),
         }))
     return checked
 

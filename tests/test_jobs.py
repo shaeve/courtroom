@@ -7,6 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import httpx
 import pytest
+from langchain_core.exceptions import OutputParserException
 from sqlalchemy import event, select
 from sqlalchemy.exc import OperationalError, SQLAlchemyError
 
@@ -713,3 +714,12 @@ def test_a_visitors_used_up_key_does_not_end_the_backup(store, monkeypatch):
     jobs = Jobs(store, daily_limit=0, backup=True)
     debate = _finish(jobs, store, DebateRequest("x", "both", AI))
     assert debate.message.startswith("Your AI service answered") and jobs.backup_ready()
+
+
+def test_a_reply_that_does_not_fit_the_form_is_not_logged(store, monkeypatch, caplog):
+    """LangChain's error repeats the reply, and the reply repeats the topic."""
+    caplog.set_level(logging.DEBUG)
+    error = OutputParserException('Failed to parse DebatePlan from completion {"proposition": "private topic"}')
+    _fake_run(monkeypatch, lambda *a, **k: (_ for _ in ()).throw(error))
+    _finish(Jobs(store, daily_limit=50), store, DebateRequest("x", "both"))
+    assert "private topic" not in caplog.text and "did not fit the form" in caplog.text

@@ -119,14 +119,14 @@ def test_reads_two_different_sites_and_skips_pages_that_fail(monkeypatch):
         opened.append(url)
         if "reuters" in url:
             raise ValueError("401")
-        return "x" * 9000
+        return "word " * 1800
 
     monkeypatch.setattr(factcheck, "search", lambda claim, sites, limit: hits)
     monkeypatch.setattr(factcheck, "read_page", read)
     found = factcheck.find_fact_checks("claim")
     assert opened == [hits[0].url, hits[2].url, hits[3].url]
     assert [(f["url"], len(f["text"])) for f in found] == [
-        (hits[0].url, 4000), (hits[2].url, 0), (hits[3].url, 4000), (hits[4].url, 0)]  # one entry per site
+        (hits[0].url, 4001), (hits[2].url, 0), (hits[3].url, 4001), (hits[4].url, 0)]  # one entry per site
 
 
 def test_the_judge_sees_the_fact_checks_too():

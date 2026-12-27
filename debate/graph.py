@@ -25,7 +25,6 @@ import threading
 import uuid
 from typing import Any, Callable, Mapping, Sequence
 
-from langchain_core.exceptions import OutputParserException
 from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage
 from langchain_core.runnables import RunnableConfig
@@ -35,7 +34,6 @@ from langgraph.checkpoint.memory import MemorySaver
 from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Command, interrupt
-from pydantic import ValidationError
 
 from debate import factcheck, prompts
 from debate.agents import _norm, ask_structured, build_tool_agent, run_agent, verify_sources
@@ -291,7 +289,10 @@ def build_graph(
                 first = AIMessage(content=PointList(points=points).model_dump_json())
                 try:
                     again = extract([*request, first, HumanMessage(content=prompts.LINKS_RETRY)])
-                except (OutputParserException, ValidationError):
+                except (Stopped, CallLimitReached):
+                    raise
+                except Exception as exc:  # noqa: BLE001 - the first list is still good
+                    log.warning("Asking %s for its links again failed: %s", side.upper(), type(exc).__name__)
                     again = []
                 if _linked(again) and len(again) >= len(points):
                     points = again
@@ -374,7 +375,13 @@ def build_graph(
         verdict = rule(brief)
         if verdict.incomplete:  # one retry, then report the gap instead of hiding it
             missing = "\n".join(f"- {point}" for point in verdict.unruled_points)
-            retry = rule(f"{brief}\n\n{prompts.JUDGE_RETRY}\n{missing}")
+            try:
+                retry = rule(f"{brief}\n\n{prompts.JUDGE_RETRY}\n{missing}")
+            except Stopped:
+                raise
+            except Exception as exc:  # noqa: BLE001 - even the call limit: an incomplete verdict is better than none
+                log.warning("Asking the judge again failed: %s", type(exc).__name__)
+                retry = verdict
             if len(retry.unruled_points) < len(verdict.unruled_points):
                 verdict = retry
         return {"verdict": verdict}

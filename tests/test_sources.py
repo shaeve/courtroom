@@ -109,16 +109,16 @@ def _artifact(tool_, **args):
 def test_real_fetch_page_reports_success_and_failure(monkeypatch):
     monkeypatch.delenv("FIRECRAWL_API_KEY", raising=False)
     monkeypatch.setattr(real_tools, "validate_public_url", lambda url: None)
-    monkeypatch.setattr(web, "_fetch_plain", lambda url: f"Body. See {LINKED_URL}")
+    monkeypatch.setattr(web, "_get_page", lambda url: (f"Body. See {LINKED_URL}", False))
     record = _artifact(real_tools.fetch_page, url=REAL_URL)
     assert (record["ok"], record["urls"]) == (True, [REAL_URL])
-    monkeypatch.setattr(web, "_fetch_plain", lambda url: "   ")
+    monkeypatch.setattr(web, "_get_page", lambda url: ("   ", False))
     assert _artifact(real_tools.fetch_page, url=REAL_URL) == {"ok": False, "urls": []}
 
     def boom(url):
         raise RuntimeError("404")
 
-    monkeypatch.setattr(web, "_fetch_plain", boom)
+    monkeypatch.setattr(web, "_get_page", boom)
     assert _artifact(real_tools.fetch_page, url=REAL_URL) == {"ok": False, "urls": []}
 
 

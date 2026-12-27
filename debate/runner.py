@@ -72,7 +72,7 @@ def run(
             raise ValueError(f"Unknown role {role!r}. Roles: {', '.join(ROLES)}.")
         if name.partition(":")[0] != spec.partition(":")[0]:
             raise ValueError(f"The {role} model must come from the same source as your key.")
-    rounds = max(1, max_rounds or get_max_rounds())  # the graph always runs one
+    rounds = max(1, get_max_rounds() if max_rounds is None else max_rounds)  # the graph always runs one
     calls.limit = worst_case_calls(depth, mode, rounds) + SPARE_CALLS
     main, backup = get_model_spec(), get_backup_spec()
     if use_backup and (spec or not backup):

@@ -22,6 +22,7 @@ TAVILY_URL = "https://api.tavily.com"
 FIRECRAWL_SCRAPE_URL = "https://api.firecrawl.dev/v2/scrape"
 MAX_DOWNLOAD_BYTES = 2_000_000
 MAX_REDIRECTS = 3
+SHORT = 100  # letters: an HTML page with less may need a browser to show its text
 PAGE_SECONDS = 30  # for one page in all, however slowly it answers
 TEXT_TYPES = re.compile(r"text/(?!event-stream)|application/(json|xml|xhtml\+xml|[\w.-]+\+(json|xml))$")
 # The page names its encoding. Others are read as UTF-8, because Python also knows some that take minutes to decode.
@@ -102,33 +103,62 @@ def _tell(message: str) -> None:
 # ---------------------------------------------------------------- reading pages
 
 class _TextExtractor(HTMLParser):
-    _SKIP = {"script", "style", "noscript", "svg", "nav", "footer", "header", "form", "iframe"}
+    """Not forms as a whole: some sites put the entire page in one. A forgotten closing tag inside a menu does not matter."""
+
+    _FURNITURE = {"nav", "footer", "header"}
+    _SKIP = _FURNITURE | {"script", "style", "noscript", "svg", "iframe", "button", "select", "textarea"}
+    _MAIN = {"main", "article"}
 
     def __init__(self) -> None:
         super().__init__()
+        self.title: list[str] = []
         self.parts: list[str] = []
-        self._skip_depth = 0
+        self._skipping, self._depth = "", 0  # the tag that hides text now, and how many of it are open
+        self._in_title, self._in_main = False, 0
 
     def handle_starttag(self, tag, attrs):  # noqa: ANN001
-        if tag in self._SKIP:
-            self._skip_depth += 1
+        if tag in self._MAIN:
+            self._in_main += 1
+            if self._skipping in self._FURNITURE:  # a menu that was never closed
+                self._skipping = ""
+        if self._skipping:
+            self._depth += tag == self._skipping
+        elif tag in self._SKIP and not (tag == "header" and self._in_main):  # an article's own header holds its headline
+            self._skipping, self._depth = tag, 1
+        elif tag == "title":
+            self._in_title = True
         elif tag in {"p", "br", "li", "h1", "h2", "h3", "h4", "tr", "div"}:
             self.parts.append("\n")
 
     def handle_endtag(self, tag):  # noqa: ANN001
-        if tag in self._SKIP and self._skip_depth:
-            self._skip_depth -= 1
+        if tag in self._MAIN:
+            self._in_main = max(0, self._in_main - 1)
+        elif tag == "title":
+            self._in_title = False
+        if tag == self._skipping:
+            self._depth -= 1
+            if not self._depth:
+                self._skipping = ""
 
     def handle_data(self, data):  # noqa: ANN001
-        if not self._skip_depth and data.strip():
-            self.parts.append(data.strip() + " ")
+        if not self._skipping and data.strip():
+            (self.title if self._in_title else self.parts).append(data.strip() + " ")
 
 
-def html_to_text(html: str) -> str:
+def html_to_text(html: str, title: bool = True) -> str:
     parser = _TextExtractor()
     parser.feed(html)
-    text = "".join(parser.parts)
+    parser.close()
+    text = "".join([*parser.title, "\n", *parser.parts] if title else parser.parts)
     return re.sub(r"\n\s*\n+", "\n\n", re.sub(r"[ \t]+", " ", text)).strip()
+
+
+def clip(text: str, limit: int) -> str:
+    """The beginning of a text. "\u2026" shows that more follows, and no word is cut in half."""
+    if len(text) <= limit:
+        return text
+    cut = text[:limit] if text[limit].isspace() else re.sub(r"\S{1,40}$", "", text[:limit])
+    return cut.rstrip() + " \u2026"
 
 
 def _is_public(address: str) -> bool:
@@ -278,7 +308,8 @@ def why(exc: Exception) -> str:
     return PRIVATE_ADDRESS if PRIVATE_ADDRESS in str(exc) else "the connection failed"
 
 
-def _fetch_plain(url: str) -> str:
+def _get_page(url: str) -> tuple[str, bool]:
+    """The page as it was sent, and whether it is HTML."""
     current = url
     with _checked_client() as client:
         for _ in range(MAX_REDIRECTS + 1):
@@ -296,7 +327,7 @@ def _fetch_plain(url: str) -> str:
                 if ctype and not TEXT_TYPES.match(ctype):
                     raise PageError("not a text page")  # a PDF, for example, would decode to junk
                 text = _body(resp).decode(_encoding(resp), errors="replace")
-                return html_to_text(text) if "html" in ctype or "<html" in text[:500].lower() else text
+                return text, "html" in ctype or "<html" in text[:500].lower()
     raise PageError("too many redirects")
 
 
@@ -319,10 +350,14 @@ def read_page(url: str) -> str:
             return _fetch_with_firecrawl(url, firecrawl)
         except Exception:  # noqa: BLE001, S110 - the next reader may manage
             pass
+    short = ""
     try:
-        text = _fetch_plain(url).strip()
-        if text:
+        page, is_html = _get_page(url)
+        body = html_to_text(page, title=False) if is_html else page.strip()
+        text = html_to_text(page) if is_html else body
+        if len(body) >= SHORT or (body and not is_html):
             return text
+        short = text if body else ""  # "Loading..." perhaps: the other reader may see more
         problem: Exception = PageError("no readable text")
     except Exception as exc:  # noqa: BLE001
         problem = exc
@@ -334,4 +369,6 @@ def read_page(url: str) -> str:
             text = ""
         if text:
             return text
+    if short:
+        return short
     raise problem

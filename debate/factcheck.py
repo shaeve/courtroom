@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 
-from debate.web import Hit, on_site, read_page, search
+from debate.web import Hit, clip, on_site, read_page, search
 
 FACT_CHECK_SITES = (
     "snopes.com", "politifact.com", "factcheck.org", "fullfact.org", "factcheck.afp.com", "reuters.com",
@@ -36,7 +36,7 @@ def find_fact_checks(claim: str) -> list[dict]:
         text = ""
         if read < MAX_READ:
             try:
-                text = read_page(hit.url)[:MAX_CHARS]
+                text = clip(read_page(hit.url), MAX_CHARS)
                 read += 1
             except Exception:  # noqa: BLE001, S110 - still worth listing as a search result
                 pass

@@ -2,18 +2,22 @@
 
 from __future__ import annotations
 
+import re
 from urllib.parse import quote
 
 from debate.schemas import Point, compute_tally, match_rulings, without_strength
 from debate.state import DebateState
 
 _URL_SAFE = "%/:?#@!$&'*+,;=~"  # everything a link may contain, except ( ) | < > and spaces
+# At the start of a line, also in a list or a quote: a heading, a line that makes the one above a heading, a code block.
+_BLOCK = re.compile(r"(?m)^((?:[ \t>]|[-*+](?=[ \t])|\d+[.)](?=[ \t]))*)(#{1,6}(?=\s|$)|=+[ \t]*$|-+[ \t]*$|`{3,}|~{3,})")
 _OUTCOME_ICON = {"stands": "stands", "weakened": "weakened", "refuted": "refuted"}
 
 
 def _text(text: str) -> str:
-    """Text from the AI or the web may contain HTML, links or images, which Markdown viewers would obey."""
-    return text.replace("\\", "\\\\").replace("<", "&lt;").replace("[", "\\[").replace("]", "\\]")
+    """Text from the AI or the web may contain HTML, links, images or headings, which Markdown viewers would obey."""
+    text = re.sub(r"\r\n?", "\n", text).replace("\\", "\\\\").replace("<", "&lt;").replace("[", "\\[").replace("]", "\\]")
+    return _BLOCK.sub(r"\1\\\2", text)
 
 
 def _cell(text: str) -> str:
@@ -102,6 +106,9 @@ def render_markdown(state: DebateState) -> str:
     out.append(_no_page_read(pro_points + con_points))
     if verdict.claim_rating:
         out.append(f"**Claim rating:** {verdict.claim_rating.upper()}\n")
+    if verdict.contradicts_itself:
+        out.append(f"> Note: the judge chose **{verdict.winner.upper()}** but rated the claim **{verdict.claim_rating.upper()}**. "
+                   "These do not fit together, so read the rulings before you rely on either.\n")
     out.append(f"{_text(verdict.summary)}\n")
 
     out.append("### Majority count\n")

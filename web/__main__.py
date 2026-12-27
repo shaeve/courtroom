@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import os
+import sys
 import time
 
 import httpx
@@ -97,3 +98,8 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+    # Python would wait for model calls that were already sent, up to two minutes. Their debates are saved as interrupted.
+    logging.shutdown()
+    sys.stdout.flush()
+    sys.stderr.flush()
+    os._exit(0)
