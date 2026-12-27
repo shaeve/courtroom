@@ -41,7 +41,7 @@ from debate import factcheck, prompts
 from debate.agents import _norm, ask_structured, build_tool_agent, run_agent, verify_sources
 from debate.config import DEPTHS, DETAILED_CHART_MIN_POINTS, ROLES, get_llms, get_max_rounds, get_role_specs, max_searches
 from debate.schemas import DebatePlan, GateDecision, LinkChecks, Point, PointList, Turn, Verdict, match_rulings
-from debate.retry import Stopped
+from debate.retry import SideStop, Stopped
 from debate.state import DebateInput, DebateState
 from debate.support import apply_checks, own_quotes
 from debate.tools import ALL_TOOLS, _untrusted
@@ -92,10 +92,10 @@ def _stops_the_other_side(node):
     def run(state: DebateState, config: RunnableConfig):
         try:
             return node(state, config)
-        except Exception:
+        except Exception as exc:
             stop = config["configurable"].get("stop")
             if stop:
-                stop.set()
+                stop.fail(exc)
             raise
     return run
 
@@ -440,6 +440,7 @@ def run_debate(
     on_interrupt: Callable[[dict[str, Any]], Any] | None = None,
     callbacks: list | None = None,
     stop: threading.Event | None = None,
+    resume: bool = False,
 ) -> DebateState:
     """Run to completion, streaming node updates and handling human-review interrupts.
 
@@ -447,10 +448,13 @@ def run_debate(
     on_interrupt(payload) must return the resume value (True / False / edited str).
     callbacks are LangChain callback handlers, for example a CallCounter.
     Setting `stop` ends the run before its next model call.
+    `resume` goes on with the debate that failed on `thread_id`: finished steps are kept, only the failed ones run again.
+    The graph must then have the same steps and checkpointer; its models may be different.
     """
+    side_stop = SideStop(stop or threading.Event())
     graph = graph or build_graph(human_review=on_interrupt is not None)
-    config: RunnableConfig = {"configurable": {"thread_id": thread_id or str(uuid.uuid4()), "stop": stop}, "callbacks": callbacks or []}
-    payload: Any = {
+    config: RunnableConfig = {"configurable": {"thread_id": thread_id or str(uuid.uuid4()), "stop": side_stop}, "callbacks": callbacks or []}
+    payload: Any = None if resume else {
         "question": question,
         "mode": mode,
         "max_rounds": max_rounds or get_max_rounds(),
@@ -459,12 +463,17 @@ def run_debate(
     }
     while True:
         interrupted = None
-        for chunk in graph.stream(payload, config, stream_mode="updates"):
-            for node, update in chunk.items():
-                if node == "__interrupt__":
-                    interrupted = update[0].value
-                elif on_update and update is not None:
-                    on_update(node, update)
+        try:
+            for chunk in graph.stream(payload, config, stream_mode="updates"):
+                for node, update in chunk.items():
+                    if node == "__interrupt__":
+                        interrupted = update[0].value
+                    elif node != "__metadata__" and on_update and update is not None:
+                        on_update(node, update)
+        except Stopped:
+            if side_stop.cause:
+                raise side_stop.cause
+            raise
         if interrupted is None:
             break
         if on_interrupt is None:

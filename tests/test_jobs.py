@@ -5,6 +5,7 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 
+import httpx
 import pytest
 from sqlalchemy import event, select
 from sqlalchemy.exc import OperationalError, SQLAlchemyError
@@ -53,6 +54,21 @@ def test_a_finished_debate_is_saved_completely(jobs, store):
     assert result["verdict"]["winner"] == "pro" and result["tally"]["majority"] == "pro"
     assert result["fact_checks"] == [{"url": "https://www.snopes.com/x", "title": "T", "read": True}]  # not a copy of the page
     assert [r["side"] for r in result["rebuttals"]] == ["con", "pro"] and result["model"] and result["calls"] >= 0
+
+
+def test_a_trial_that_the_backup_finished_is_saved_once_and_says_so(jobs, store, monkeypatch):
+    class SlowModel(ScriptedModel):
+        def with_structured_output(self, *args, **kwargs):
+            raise httpx.ReadTimeout("The model took too long to send its reply.")
+
+    monkeypatch.setenv("DEBATE_MODEL", "openrouter:main/m")
+    monkeypatch.setenv("DEBATE_BACKUP_MODEL", "google_genai:backup")
+    monkeypatch.setattr(runner, "get_llms", lambda name, *args: (ScriptedModel(), {"judge": SlowModel()} if "main" in name else {}))
+    debate = _finish(jobs, store, DebateRequest("Is it true?", "both"))
+    assert debate.status == "done" and debate.result["verdict"]["winner"] == "pro"
+    assert (debate.result["model"], debate.result["finished_by"]) == ("openrouter:main/m", "google_genai:backup")
+    names = [name for name, _ in debate.steps]
+    assert len(names) == len(set(names)) and names[-1] == "judge"
 
 
 def test_a_one_sided_chart_is_saved_without_a_verdict(jobs, store):

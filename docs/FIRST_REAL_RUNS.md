@@ -204,5 +204,28 @@ Two trials on this computer with `gemini-3.5-flash-lite`, quick depth, one round
 | Every tool use went on searching, so no page was read | At most half of the tools may be searches |
 | Links to opened pages were lost between the report and the points | The model gets the list of opened pages, and is asked once more |
 
-## Still to do in stage 1
-Repeat the complete debate with the fixed links, then make the final decision for stage 1.
+## The last debate of stage 1 (27 December): it failed
+
+"Is remote work better for new graduates?" once more with the default model, Nemotron, through the website on this computer: `quick`, one round. It was meant to show the fixed links in a complete debate.
+
+| | |
+|---|---|
+| Finished | **No.** The model took longer than the 2 minutes allowed for one reply |
+| How far it came | Both sides had 5 points (after 290 seconds) and had answered each other (after 321 seconds). Only the judge was left |
+| Model calls | 16, of the day's 50 free ones |
+| Verdict, sources | None. The points were not saved, so no link or figure could be checked |
+
+It was not repeated, as agreed before the run.
+
+**What it shows:**
+- One slow reply near the end loses the whole debate. A timeout is not tried again, and the backup model only steps in when the first step fails.
+- The default model is slow. The four debates it did finish took 11 or 12 calls each, and the first three took 199 to 288 seconds. This one had passed 321 seconds before the judge began.
+
+## Decision for stage 1 (27 December)
+
+The rule set on 25 December: go ahead if one model completes three debates, with points on both sides and a complete verdict in at least two.
+
+- **Go for the project.** `gemini-3.5-flash-lite` completed all ten claims of the [accuracy test](ACCURACY_TEST.md), and this same remote-work question on the live site.
+- **No-go for relying on Nemotron alone.** It completed four of five debates and so meets the rule on paper. But its verdicts on this question rested on few or no working links, and it has never completed a debate with the check of quoted passages. It should not run without a backup.
+
+**Changed later the same day:** the backup now also takes over in the middle of a debate, from the step that failed. This was tested with pretend models only, not yet in a real debate. **Still open:** whether Gemini should become the default model.

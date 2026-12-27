@@ -1,5 +1,7 @@
 """One debate from start to finish: retries, the call limit and the backup model."""
 
+import threading
+
 import pytest
 
 from debate import retry, runner
@@ -139,9 +141,137 @@ def test_the_backup_can_be_asked_for_at_once(openrouter, monkeypatch):
     assert {r["model"] for r in openrouter.requests} == {"backup/model:free"}
 
 
-def test_a_failure_halfway_does_not_restart_on_the_backup(openrouter, run, monkeypatch):
-    monkeypatch.setenv("DEBATE_BACKUP_MODEL", "openrouter:backup/model:free")
-    openrouter.script = lambda request: 429 if len(openrouter.requests) > 1 else _worst_case(request)
+MAIN, BACKUP = "openrouter:main/model:free", "openrouter:backup/model:free"
+
+
+def _asked_for(request):
+    """The form a request wants filled in, or None for a researcher's or rebutter's turn."""
+    choice = request.get("tool_choice")
+    return choice["function"]["name"] if isinstance(choice, dict) else None
+
+
+def _slow_judge(openrouter):
+    """The main model answers everything, but its verdict trickles in for longer than the time limit."""
+    def script(request):
+        slow = request["model"] == "main/model:free" and _asked_for(request) == "Verdict"
+        openrouter.trickle = 1 if slow else 0
+        return _worst_case(request)
+    return script
+
+
+@pytest.fixture
+def short_limit(monkeypatch):
+    monkeypatch.setattr("debate.openrouter.LIMIT_SECONDS", 0.3)
+
+
+def test_the_backup_finishes_a_debate_whose_judge_is_too_slow(openrouter, run, monkeypatch, short_limit, capsys):
+    openrouter.script = _slow_judge(openrouter)
+    with pytest.raises(Exception, match="too long"):
+        run()  # no backup set
+    openrouter.requests.clear()
+    monkeypatch.setenv("DEBATE_BACKUP_MODEL", BACKUP)
+    calls, steps = CallCounter(), []
+    result = run(calls=calls, on_update=lambda node, update: steps.append(node))
+    assert result.state["verdict"] and result.state["pro_points"] and result.state["con_points"]
+    assert (result.model, result.finished_by) == (MAIN, BACKUP)
+    theirs = [_asked_for(r) for r in openrouter.requests if r["model"] == "backup/model:free"]
+    assert theirs and set(theirs) == {"Verdict"}  # nothing that was finished is done again
+    assert calls.count == len(openrouter.requests) and calls.limit == 34  # one limit for both models together
+    assert len(steps) == len(set(steps)) and steps[-1] == "judge"
+    assert "too slow" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("message", ["slow down", "Rate limit exceeded: free-models-per-day"])
+def test_the_backup_takes_over_when_a_researcher_fails(openrouter, run, monkeypatch, message):
+    monkeypatch.setenv("DEBATE_BACKUP_MODEL", BACKUP)
+    openrouter.error = {"code": 429, "message": message}
+    openrouter.script = lambda request: 429 if request["model"] == "main/model:free" and _asked_for(request) != "DebatePlan" \
+        else _worst_case(request)
+    steps = []
+    result = run(on_update=lambda node, update: steps.append(node))
+    assert result.state["verdict"] and result.finished_by == BACKUP
+    assert [_asked_for(r) for r in openrouter.requests].count("DebatePlan") == 1
+    assert len(steps) == len(set(steps)) and {"pro_research", "con_research", "judge"} <= set(steps)
+
+
+def test_the_side_that_finished_keeps_its_points(openrouter, run, monkeypatch):
+    """CON is done before PRO fails. Its step must be neither repeated nor reported twice."""
+    monkeypatch.setenv("DEBATE_BACKUP_MODEL", BACKUP)
+    steps, con_done = [], threading.Event()
+
+    def note(node, update):
+        steps.append(node)
+        if node == "con_research":
+            con_done.set()
+
+    def script(request):
+        if request["model"] == "main/model:free" and _asked_for(request) is None and "You are the PRO researcher" in str(request["messages"][0]):
+            assert con_done.wait(10)
+            return 429
+        return _worst_case(request)
+
+    openrouter.script = script
+    result = run(on_update=note)
+    assert result.finished_by == BACKUP and result.state["con_points"]
+    assert steps.count("con_research") == steps.count("pro_research") == 1
+    first_backup = next(i for i, r in enumerate(openrouter.requests) if r["model"] == "backup/model:free")
+    assert not any("You are the CON researcher" in str(r["messages"][0]) for r in openrouter.requests[first_backup:])
+
+
+def test_the_backup_takes_over_when_the_first_reply_is_too_slow(openrouter, run, monkeypatch, short_limit):
+    monkeypatch.setenv("DEBATE_BACKUP_MODEL", BACKUP)
+
+    def script(request):
+        openrouter.trickle = 1 if request["model"] == "main/model:free" else 0
+        return _worst_case(request)
+
+    openrouter.script = script
+    result = run()
+    assert result.state["verdict"] and (result.model, result.finished_by) == (BACKUP, "")
+
+
+def test_no_switch_once_the_debate_was_stopped(openrouter, run, monkeypatch, short_limit, capsys):
+    """The website's ten minutes are over, so a new model must not start."""
+    monkeypatch.setenv("DEBATE_BACKUP_MODEL", BACKUP)
+    stop, slow = threading.Event(), _slow_judge(openrouter)
+
+    def script(request):
+        if _asked_for(request) == "Verdict":
+            stop.set()
+        return slow(request)
+
+    openrouter.script = script
+    with pytest.raises(Exception, match="too long"):  # the real reason, not that the backup was stopped
+        run(stop=stop)
+    assert "using the backup" not in capsys.readouterr().err
+    assert {r["model"] for r in openrouter.requests} == {"main/model:free"}
+
+
+def test_a_visitors_slow_model_never_moves_to_the_owners_backup(openrouter, run, monkeypatch, short_limit):
+    monkeypatch.setenv("DEBATE_BACKUP_MODEL", BACKUP)
+    openrouter.script = _slow_judge(openrouter)
+    with pytest.raises(Exception, match="too long"):
+        run(spec=MAIN, api_key="caller-key-1")
+    assert {r["model"] for r in openrouter.requests} == {"main/model:free"}
+
+
+def test_a_failed_side_stops_the_other_but_not_the_debate():
+    outer = threading.Event()
+    stop, error = retry.SideStop(outer), ValueError("the reason")
+    assert not stop.is_set()
+    stop.fail(error)
+    stop.fail(retry.Stopped("the other side"))
+    assert stop.is_set() and stop.cause is error and not outer.is_set()
+    stop.wait(60)  # returns at once
+    ended = retry.SideStop(outer)
+    outer.set()
+    assert ended.is_set() and ended.cause is None
+    ended.wait(60)
+
+
+def test_a_wrong_key_halfway_does_not_switch_models(openrouter, run, monkeypatch):
+    monkeypatch.setenv("DEBATE_BACKUP_MODEL", BACKUP)
+    openrouter.script = lambda request: 401 if len(openrouter.requests) > 1 else _worst_case(request)
     with pytest.raises(Exception, match="slow down"):
         run()
     assert {r["model"] for r in openrouter.requests} == {"main/model:free"}

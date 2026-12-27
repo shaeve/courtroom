@@ -121,7 +121,7 @@ The default is a free model on OpenRouter, `nvidia/nemotron-3.5-super-vl:free`, 
 | Claude | `anthropic:` | `ANTHROPIC_API_KEY` | Not yet |
 | ChatGPT | `openai:` | `OPENAI_API_KEY` | Not yet |
 
-"Not yet" means tested only against a fake service on this computer. If the main model is too busy, or its free calls are used up, when a debate starts, `DEBATE_BACKUP_MODEL` plays every role, if you set one. A debate never changes models halfway.
+"Not yet" means tested only against a fake service on this computer. If the main model is too slow, too busy or its free calls are used up, `DEBATE_BACKUP_MODEL` takes over, if you set one. In the middle of a debate it goes on from the step that failed and keeps the finished points, and the result names both models.
 
 One model plays every role by default. Give an agent its own with `DEBATE_PRO_MODEL`, `DEBATE_CON_MODEL`, `DEBATE_JUDGE_MODEL` or `DEBATE_MODERATOR_MODEL`. The most useful change is a different judge, because a model may favour arguments written in its own style. Keep PRO and CON on the same model: if one side has a stronger model, it can win on skill and not on evidence.
 
@@ -138,7 +138,7 @@ If only one answer format works, set `DEBATE_STRUCTURED_METHOD` to it. OpenRoute
 | Setting | Meaning | If not set |
 |---|---|---|
 | `TAVILY_API_KEY` | Much better search | DuckDuckGo |
-| `DEBATE_BACKUP_MODEL` | Used when the main model is busy or used up | No backup |
+| `DEBATE_BACKUP_MODEL` | Takes over when the main model is too slow, busy or used up, also in the middle of a debate | No backup |
 | `DEBATE_MAX_ROUNDS` | Most rebuttal rounds on the command line | 2 |
 | `DAILY_CALL_LIMIT` | Model calls a day for the website, on your key | 50 |
 | `DATABASE_URL` | Where the website saves trials | `website.db` |

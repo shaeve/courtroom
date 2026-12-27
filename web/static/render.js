@@ -125,6 +125,7 @@ export function result(debate, actions) {
   const oneSided = debate.mode === "pros" ? "pro" : debate.mode === "cons" ? "con" : null;
   const about = el("p", { class: "note" }, `Made with ${r.model}`,
     Object.keys(r.roles || {}).length > 0 && ` (${Object.entries(r.roles).map(([k, v]) => `${k}: ${v}`).join(", ")})`,
+    r.finished_by && `, finished by ${r.finished_by} because the first model stopped answering`,
     `. This is a summary of the evidence found, not proof of what is true. Quoted passages were found on their pages, but an AI judged that they fit. "Page read" only means that the page was opened.`);
   if (oneSided || !r.verdict) {
     const name = oneSided || "pro";

@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import sys
 import threading
+import uuid
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
 from debate.config import DEPTHS, ROLES, get_backup_spec, get_llms, get_max_rounds, get_model_spec, get_role_specs
-from debate.graph import build_graph, run_debate
-from debate.retry import is_busy, is_used_up
+from debate.graph import build_graph, default_checkpointer, run_debate
+from debate.retry import is_busy, is_too_slow, is_used_up
 from debate.state import DebateState
 from debate.usage import CallCounter
 
@@ -22,6 +23,7 @@ class RunResult:
     state: DebateState
     model: str
     roles: dict[str, str]  # only the roles that had a model of their own
+    finished_by: str = ""  # the backup model, if it took over after the first step
 
 
 def worst_case_calls(depth: str, mode: str, rounds: int) -> int:
@@ -56,6 +58,7 @@ def run(
 
     A caller can bring their own model and key, and models from the same source for some roles. That run then uses
     nothing else: no owner's key, role models or backup. `answer_format` is what the model check found to work.
+    If the owner's main model is too slow, busy or used up, the backup goes on from the step that failed, within the same limit.
     `use_backup` starts on the owner's backup model at once, for when the main model is known to be used up.
     Setting `stop` ends the run before its next model call, with retry.Stopped.
     """
@@ -75,27 +78,30 @@ def run(
         raise ValueError("Set DEBATE_BACKUP_MODEL, and give no model of your own, to start on the backup.")
     specs = [spec] if spec else [backup] if use_backup else [s for s in (main, backup) if s]
     stop = stop or threading.Event()
-    started = False
+    thread_id, checkpointer, done = str(uuid.uuid4()), default_checkpointer(), []
 
     def note(node: str, update: dict[str, Any]) -> None:
-        nonlocal started
-        started = True
+        if (node, update) in done:  # after a switch, a side that had finished is reported again
+            return
+        done.append((node, update))
         if on_update:
             on_update(node, update)
 
+    first: tuple[str, dict[str, str]] | None = None  # the model that did the first steps, if another one took over
     for i, name in enumerate(specs):
         # The backup plays every role: it steps in when we do not know which of the others still work.
         own = dict(roles or {}) if spec else {} if i or use_backup else get_role_specs()
         llm, role_llms = get_llms(name, own, api_key, answer_format)
-        graph = build_graph(llm=llm, role_llms=role_llms, depth=depth,
+        graph = build_graph(llm=llm, role_llms=role_llms, depth=depth, checkpointer=checkpointer,
                             human_review=on_interrupt is not None)
         try:
-            state = run_debate(question, graph=graph, mode=mode, max_rounds=rounds, on_update=note,
-                               on_interrupt=on_interrupt, callbacks=[calls], stop=stop)
-            return RunResult(state, name, own)
+            state = run_debate(question, graph=graph, mode=mode, max_rounds=rounds, on_update=note, on_interrupt=on_interrupt,
+                               callbacks=[calls], stop=stop, thread_id=thread_id, resume=i > 0)
+            return RunResult(state, *first, finished_by=name) if first else RunResult(state, name, own)
         except Exception as exc:
-            # Only before the first step is done: later, a new model would have to start the debate again.
-            if started or i + 1 == len(specs) or not (is_busy(exc) or is_used_up(exc)):
+            why = "too slow" if is_too_slow(exc) else "busy" if is_busy(exc) else "used up for today" if is_used_up(exc) else ""
+            if not why or stop.is_set() or i + 1 == len(specs):
                 raise
-            print(f"{name} is {'busy' if is_busy(exc) else 'used up for today'}; using the backup model {specs[i + 1]}.", file=sys.stderr)
+            first = (name, own) if done else None
+            print(f"{name} is {why}; using the backup model {specs[i + 1]}.", file=sys.stderr)
     raise AssertionError("unreachable")

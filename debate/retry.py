@@ -10,6 +10,7 @@ from typing import Any
 BUSY = {408, 429, 500, 502, 503, 504, 529}  # 529 is Claude's "Overloaded"
 USED_UP = ("per-day", "per day", "perday", "insufficient_quota")  # looks busy, but waiting a minute will not help
 LOST_CONNECTION = {"NetworkError", "RemoteProtocolError"}  # by name: some clients use httpx, others httpx2
+TOO_SLOW = {"TimeoutException", "APITimeoutError"}
 WAITS = (5, 15)  # seconds before the first and second retry, unless the service names its own
 MAX_WAIT = 60
 
@@ -18,7 +19,7 @@ class Stopped(RuntimeError):
     """The debate was stopped: its time is up, or the other side failed for good."""
 
 
-def sleep(seconds: float, stop: threading.Event | None = None) -> None:  # replaced in tests
+def sleep(seconds: float, stop: threading.Event | SideStop | None = None) -> None:  # replaced in tests
     if stop:
         stop.wait(seconds)
     else:
@@ -40,13 +41,38 @@ def status_of(exc: Exception) -> int | None:
     return None
 
 
-def _lost_connection(exc: BaseException | None) -> bool:
-    """Not timeouts: those have already cost two minutes."""
+class SideStop:
+    """Ends both sides when one fails for good, or when `outer` is set. `outer` itself stays as it is, so the debate can go on."""
+
+    def __init__(self, outer: threading.Event) -> None:
+        self._outer, self._own = outer, threading.Event()
+        self.cause: Exception | None = None  # the other side only reports that it was stopped
+
+    def fail(self, exc: Exception) -> None:
+        if self.cause is None and not isinstance(exc, Stopped):
+            self.cause = exc
+        self._own.set()
+
+    def is_set(self) -> bool:
+        return self._own.is_set() or self._outer.is_set()
+
+    def wait(self, seconds: float) -> None:
+        end = time.monotonic() + seconds
+        while not self.is_set() and (left := end - time.monotonic()) > 0:
+            self._own.wait(min(left, 0.5))
+
+
+def _is_a(exc: BaseException | None, names: set[str]) -> bool:
     while exc is not None:
-        if any(kind.__name__ in LOST_CONNECTION for kind in type(exc).__mro__):
+        if any(kind.__name__ in names for kind in type(exc).__mro__):
             return True
         exc = exc.__cause__
     return False
+
+
+def is_too_slow(exc: Exception) -> bool:
+    """True after a timeout. The same model is not asked again: that has already cost two minutes."""
+    return _is_a(exc, TOO_SLOW)
 
 
 def _says_used_up(exc: Exception) -> bool:
@@ -56,7 +82,7 @@ def _says_used_up(exc: Exception) -> bool:
 
 def is_busy(exc: Exception) -> bool:
     """True if the same request may work soon. A used-up daily allowance looks the same but is not."""
-    return (_lost_connection(exc) or status_of(exc) in BUSY) and not _says_used_up(exc)
+    return (_is_a(exc, LOST_CONNECTION) or status_of(exc) in BUSY) and not _says_used_up(exc)
 
 
 def is_used_up(exc: Exception) -> bool:

@@ -102,6 +102,7 @@ def _result(state: DebateState, run_result: RunResult, calls: int) -> dict[str, 
         "rebuttals": [{"side": t.side, "text": t.content, "tools": sorted(set(t.tools_used))} for t in turns],
         "fact_checks": [{"url": c["url"], "title": c["title"], "read": bool(c["text"])} for c in state.get("fact_checks") or []],
         "model": run_result.model,
+        "finished_by": run_result.finished_by,
         "roles": run_result.roles,
         "calls": calls,
     }

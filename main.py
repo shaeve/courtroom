@@ -83,6 +83,8 @@ def main() -> int:
         return 1
     state = result.state
     own = "".join(f", {role}: {name}" for role, name in result.roles.items())
+    if result.finished_by:
+        own += f", finished by {result.finished_by}"
     print(f"Model: {result.model}{own}\nModel calls: {calls.count} (limit {calls.limit})")
     if not state.get("plan_approved", True):
         print("Aborted at human review.")

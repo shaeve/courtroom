@@ -327,7 +327,7 @@ Read in this order: config, schemas, state, tools, agents, prompts, graph, repor
 ## 3.1 `config.py`: models, settings, depth presets
 
 - `get_llm(spec=None, api_key=None)` builds a model from `source:model`, for example `openrouter:nvidia/nemotron-3.5-super-vl:free` (the default) or `anthropic:claude-sonnet-5-5`. The five sources are listed in `providers.py`. Without `api_key` it uses the owner's key from the environment.
-- `get_backup_spec()` reads `DEBATE_BACKUP_MODEL`: a second model, used only if the main one is too busy or used up for today when a debate starts. The website also starts debates on it directly once the main model's free calls no longer cover one.
+- `get_backup_spec()` reads `DEBATE_BACKUP_MODEL`: a second model, used if the main one is too slow, busy or used up for today, also in the middle of a debate. The website also starts debates on it directly once the main model's free calls no longer cover one.
 - `get_role_specs()` reads `DEBATE_PRO_MODEL`, `DEBATE_CON_MODEL`, `DEBATE_JUDGE_MODEL` and `DEBATE_MODERATOR_MODEL`. Any that is unset uses the main model. `get_llms()` builds them all with one shared speed limit, because OpenRouter counts calls per account.
 - `get_max_rounds()` reads `DEBATE_MAX_ROUNDS` (default **2**).
 - `Depth` is a frozen dataclass with four numbers: `research_turns`, `research_tool_calls`, `rebuttal_tool_calls`, `points`. `DEPTHS` holds `quick`, `standard`, `deep` (table in Section 2.2).
@@ -341,7 +341,7 @@ Read in this order: config, schemas, state, tools, agents, prompts, graph, repor
 - **A caller's own key** is passed straight to that caller's client. It never goes through the environment, the debate's state or its checkpoints, so two people's keys cannot mix. Such a run uses nothing else: not the owner's key, moderator or backup model.
 - **Retries.** Each provider's hidden retries are switched off. `retry.py` waits 5 and then 15 seconds (or as long as the service asks, up to a minute) and tries at most twice more, and only for "busy" errors and lost connections. A wrong key or a used-up daily limit fails at once.
 - **Call limit.** `worst_case_calls` works out the most calls a debate could need, and 6 spare calls are added for retries. `usage.py` counts every try, retries included, and the call after the limit is never sent.
-- **Backup model.** Used only if the first step fails because the main model is busy. Later, a new model would have to start the debate again.
+- **Backup model.** If the main model is too slow, busy or used up, the backup goes on from the step that failed. The graph's checkpoints keep the finished steps, and the call limit covers both models together.
 
 ## 3.2 `schemas.py`: the data contracts
 
@@ -871,7 +871,7 @@ FastAPI serves a small API and plain HTML, CSS and JavaScript. A debate takes mi
 **`test_web.py`, `test_factcheck.py`, `test_runner.py`, `test_providers.py`, `test_openrouter.py`**
 - **Web:** Tavily first, DuckDuckGo as backup; a host that changes its address after the check is refused; login and payment pages are never passed on.
 - **Fact-checks:** only for claims, only from the listed sites, never fatal.
-- **Runner:** the call after the limit is never sent; only busy errors are retried; a used-up allowance moves to the backup at the start; the backup is never used halfway.
+- **Runner:** the call after the limit is never sent; only busy errors are retried; a slow, busy or used-up model hands over to the backup, which repeats only the failed step; never after the time is up, for a wrong key or for a visitor's key.
 - **Sources:** each real client talks to a fake local service: the caller's key is sent, the owner's is not, and keys never reach errors or checkpoints.
 
 **`test_tools.py`**

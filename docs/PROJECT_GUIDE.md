@@ -195,7 +195,7 @@ This is the full report on the project: the problem, the ideas behind it, how ev
 | Model calls for each of those ten trials | 9 to 19, 16 on average | Counted by the program |
 | Time for each | 28 to 103 seconds, about 70 on average | Depends on how busy the free service is |
 | Links kept as support in four other trials, each passage compared with its point | 10 of 11 clearly support it | A small sample, judged by an AI assistant and not by a person |
-| Automatic tests | 536 on Windows; 577 where a real Postgres is available, as on GitHub | They test the program, not whether verdicts are true |
+| Automatic tests | 545 on Windows; 587 where a real Postgres is available, as on GitHub | They test the program, not whether verdicts are true |
 
 ### 1.3 The 30-second explanation
 
@@ -783,7 +783,8 @@ The `debate` package never imports `web`. The engine can be used without the web
 | A page cannot be opened | The tool returns an error as text. The agent picks another page |
 | Tavily search refuses | DuckDuckGo is tried |
 | The AI service is busy | Waits about 5 and then 15 seconds, or as long as the service asks (at most 60), and tries again |
-| The daily free calls are used up | A new trial starts on the backup model. A running trial never changes models |
+| The daily free calls are used up | A new trial starts on the backup model. A running trial goes on with it |
+| A reply takes longer than 2 minutes, or the service stays busy | The backup model repeats only the step that failed, and later steps. Finished points are kept |
 | A reply does not fit the form | One more request with the error in it |
 | One side fails for good | The other side is told to stop, so that it wastes no calls |
 | The link check fails | The links stay, labelled "not checked" |
@@ -845,7 +846,9 @@ One-sided modes double the replies and tool uses, and ask for up to 15 points.
 
 ### `debate/runner.py`: one safe run
 
-`worst_case_calls` works out the most calls a run can need. `run` sets the limit to that number plus `SPARE_CALLS` (6) for retries, starts the graph, and moves to the backup model **only if the first step fails** because the main one is busy or used up. Later than that, a switch would mean starting again.
+`worst_case_calls` works out the most calls a run can need. `run` sets the limit to that number plus `SPARE_CALLS` (6) for retries, and starts the graph. If the main model is too slow, busy or used up, the backup model **goes on from the step that failed**. LangGraph saves a checkpoint after every step, so `run` builds the same graph with the other model, gives it the same checkpoints and passes `resume=True` to `run_debate`. A side that had already finished keeps its points. Both models share one call limit. There is no switch when the trial's time is up, for a wrong key, or for a visitor's own key. `RunResult.finished_by` names the backup.
+
+`SideStop` in `retry.py` ends PRO when CON fails, or the other way round, and remembers the real error. It does not touch the website's own stop signal, so the trial can go on.
 
 ### `debate/state.py`: the shared state
 
@@ -1161,7 +1164,7 @@ The judge also said CON, so there is no warning. Final answer: **false, 95% conf
 
 | Question | Measured? | How |
 |---|---|---|
-| Does the program do what the code promises? | Yes | 536 automatic tests |
+| Does the program do what the code promises? | Yes | 545 automatic tests |
 | Is the verdict right for claims with a known answer? | A little | Ten claims, one model |
 | Does research help? | A little | The same claims without research |
 | Does a kept link support its point? | A little | 11 links in four trials, judged by an AI assistant |
@@ -1482,7 +1485,7 @@ Each has the same shape: what was seen, how it was looked into, the cause, the f
 | Cost control | Tool limits | Also a hard limit on model calls, and a daily limit |
 | Busy model | The run failed | Waits, retries, backup model |
 | Use | Command line | Website, command line, LangGraph server |
-| Tests | 23 | 536 |
+| Tests | 23 | 545 |
 | Accuracy | Not measured | 8 of 10, small test |
 
 ### 13.3 Tests over time
@@ -1497,6 +1500,7 @@ Each has the same shape: what was seen, how it was looked into, the cause, the f
 | 26 Dec, 21:22 | 492 |
 | 26 Dec, 22:23 | 507 |
 | 27 Dec, after quotes from pasted texts | 536 |
+| 27 Dec, after the backup in the middle of a trial | 545 |
 
 More tests do not mean a better product. They mean that more promises are checked after every change.
 
@@ -1505,7 +1509,7 @@ More tests do not mean a better product. They mean that more promises are checke
 | The first guide said | Now |
 |---|---|
 | The project is called DebateGraph | Courtroom |
-| 23 tests | 536 |
+| 23 tests | 545 |
 | Never run with a real model or the live web | Run many times, on two free models |
 | The default is a Claude model | A free Nemotron model, with Gemini as backup |
 | "Verified" means that the address appeared in a tool's output | The page was opened, and a supporting passage is on it |
@@ -1533,9 +1537,9 @@ For the AI services, the real client libraries talk to a small pretend server on
 | Web API and long topics | 68 |
 | Pages and quotes that support their points | 77 |
 | Choice of AI service and key | 56 |
-| Call limit, retries and backup model | 28 |
+| Call limit, retries and backup model | 36 |
 | Search and page reading | 27 |
-| Background trials | 25 |
+| Background trials | 26 |
 | Source evidence | 23 |
 | Going online | 23 |
 | Tool budget, 20; OpenRouter, 20 | 40 |
@@ -1550,7 +1554,7 @@ For the AI services, the real client libraries talk to a small pretend server on
 | Full flow, agent loop, one-sided modes, human review, tally, HTML | 12 |
 | **Total** | **536** |
 
-These come from 343 test functions in 27 files; many run with several inputs (**parametrised tests**). Where a real Postgres is available, the storage tests run a second time on it, which gives 577. GitHub Actions does this for every push. Each test is listed in [TEST_REPORT.md](TEST_REPORT.md).
+These come from 351 test functions in 27 files; many run with several inputs (**parametrised tests**). Where a real Postgres is available, the storage tests run a second time on it, which gives 587. GitHub Actions does this for every push. Each test is listed in [TEST_REPORT.md](TEST_REPORT.md).
 
 ### 14.3 Three tests worth describing in an interview
 
@@ -1667,7 +1671,7 @@ python -m scripts.demo_site     # the pages with a pretend AI: http://127.0.0.1:
 | Setting | Meaning | If not set |
 |---|---|---|
 | `DEBATE_MODEL` | Main model, as `source:model` | The free Nemotron model |
-| `DEBATE_BACKUP_MODEL` | Used for new trials when the main one is busy or used up | No backup |
+| `DEBATE_BACKUP_MODEL` | Takes over when the main one is too slow, busy or used up, also in the middle of a trial | No backup |
 | `DEBATE_PRO_MODEL`, `DEBATE_CON_MODEL`, `DEBATE_JUDGE_MODEL`, `DEBATE_MODERATOR_MODEL` | A model for one role | The main model |
 | `DEBATE_STRUCTURED_METHOD` | `function_calling` or `json_schema` | What worked in our check, else the library's default |
 | `DEBATE_MAX_ROUNDS` | Most rebuttal rounds | 2 (the website always uses 1) |
@@ -1962,7 +1966,7 @@ All of them work with the same free model. A better model would help too, but th
 | Marking web text as data | **Prompt-injection mitigation** | `_untrusted` |
 | Sums without `eval` | **AST-based evaluation** with an **allow-list** | `safe_eval` |
 | Waiting and trying again | **Retry with back-off** | `wait_before_retry` |
-| Changing service when one is used up | **Failover** (graceful degradation) | `run`, `backup_ready` |
+| Changing service when one fails | **Failover** (graceful degradation), **checkpoint and resume** | `run`, `run_debate`, `backup_ready` |
 | Reserving calls in one statement | **Atomic conditional update** | `Store.create` |
 | Saying "still alive" regularly | **Heartbeat** | `alive` |
 | Asking again and again for progress | **Polling** | `web/static/app.js` |
@@ -2155,7 +2159,7 @@ People would compare two answers without knowing which system wrote them, and ra
 ### Engineering
 
 **48. How do you test it without a real model?**
-A pretend chat model with fixed answers, inside the real graph. 536 tests, no key and no internet.
+A pretend chat model with fixed answers, inside the real graph. 545 tests, no key and no internet.
 
 **49. What do your tests not show?**
 Whether verdicts are right, and how it behaves under many users.
@@ -2314,11 +2318,11 @@ A test with 100 claims. Without it I can't tell whether any other change helps.
 | **Provider failover** | New trials move from OpenRouter to Gemini when the free calls are gone |
 | **SSRF defence** | The server refuses internal addresses |
 | **Prompt-injection defence** | Web text is marked as data, and tools are harmless |
-| **500+ tests** | 536 on a normal computer, 577 at GitHub with Postgres |
+| **500+ tests** | 545 on a normal computer, 587 at GitHub with Postgres |
 
 - **Q: Why does it have to be atomic?** Two visitors could both see "34 left" and both start.
 - **Q: Is it deployed?** Yes, on Railway, with Postgres at Neon. GitHub runs the tests and tries the image with every push.
-- **Q: 577 or 536?** The storage tests run a second time where Postgres is available.
+- **Q: 587 or 545?** The storage tests run a second time where Postgres is available.
 
 ---
 
