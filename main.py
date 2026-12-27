@@ -46,13 +46,35 @@ def _ask_human(payload: dict) -> object:
     print("\n--- Human review ---")
     print(f"Type: {payload['kind']}\nProposition: {payload['proposition']}")
     print(f"PRO: {payload['pro_label']}\nCON: {payload['con_label']}")
-    answer = input("Enter = approve, type a new proposition to edit it, 'n' = abort: ").strip()
+    answer = input("Enter = approve, type a new proposition to edit it (the sides and criteria above stay), 'n' = abort: ").strip()
     if answer.lower() == "n":
         return False
     return answer or True
 
 
+def _any_language() -> None:
+    """Windows gives a program whose output goes to a file an old encoding, which stops at the first Hindi letter."""
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
+
+
+def _check_out(path: Path) -> str:
+    """What is wrong with the report's path, or nothing. Leaves an old report as it is."""
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        existed = path.exists()
+        with path.open("a", encoding="utf-8"):
+            pass
+        if not existed:
+            path.unlink()
+    except OSError as exc:
+        return exc.strerror or type(exc).__name__
+    return ""
+
+
 def main() -> int:
+    _any_language()
     parser = argparse.ArgumentParser(description="Pro vs Con multi-agent debate with web research (LangGraph).")
     parser.add_argument("question", help="Any idea, claim/rumour to fact-check, question, or fun topic.")
     parser.add_argument("--mode", choices=["both", "pros", "cons"], default="both",
@@ -62,8 +84,9 @@ def main() -> int:
     parser.add_argument("--review", action="store_true", help="Pause after framing to approve or edit the proposition.")
     parser.add_argument("--out", type=Path, default=None, help="Write the Markdown report to this file.")
     args = parser.parse_args()
-    if args.out:  # before the run, so a bad path fails before any paid model call
-        args.out.parent.mkdir(parents=True, exist_ok=True)
+    if args.out and (problem := _check_out(args.out)):  # before any paid model call
+        print(f"--out: cannot write a report to {args.out} ({problem}). Give the name of a file.", file=sys.stderr)
+        return 2
 
     calls = CallCounter()
     try:
@@ -92,7 +115,12 @@ def main() -> int:
 
     report = render_markdown(state)
     if args.out:
-        args.out.write_text(report, encoding="utf-8")
+        try:
+            args.out.write_text(report, encoding="utf-8")
+        except OSError as exc:  # the calls are spent, so do not lose the result
+            print("\n" + report)
+            print(f"The report could not be written to {args.out} ({exc}), so it is printed above.", file=sys.stderr)
+            return 1
         print(f"\nReport written to {args.out}")
     else:
         print("\n" + report)

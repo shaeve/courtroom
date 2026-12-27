@@ -69,6 +69,7 @@ class DebateRequest:
 
 @dataclass
 class _Running:
+    reserved: int = 0  # of the site's free calls
     stop: threading.Event = field(default_factory=threading.Event)
     calls: CallCounter = field(default_factory=CallCounter)
 
@@ -125,9 +126,10 @@ class Jobs:
         With `backup`, debates that the main model's free calls no longer cover run on the owner's backup model.
         """
         self._store, self._limit, self._provider_calls_left = store, daily_limit, provider_calls_left
-        self._changed = threading.Condition()  # guards the next five
+        self._changed = threading.Condition()  # guards the next six
         self._running: dict[str, _Running] = {}
         self._line: list[tuple[str, DebateRequest]] = []  # only in memory, because a request can hold a visitor's key
+        self._unsure: dict[str, tuple[int, bool]] = {}  # began, but the database's answer was lost
         self._over: set[str] = set()  # ended here, though the last save may have failed
         self._keeper: threading.Thread | None = None  # looks after the line while there is one
         self._closing = False
@@ -136,6 +138,8 @@ class Jobs:
         self._asking = threading.Lock()
         self._pause = float("-inf")  # after a failure, the database is left alone until then
         self._backup, self._backup_pause = backup, float("-inf")
+        self._deleted = float("-inf")  # when old debates were last deleted
+        store.ours = lambda: {*list(self._running), *(debate_id for debate_id, _ in list(self._line))}
 
     def place(self, debate_id: str) -> int | None:
         """Its number in line, from 1, or None if it does not wait here."""
@@ -145,7 +149,8 @@ class Jobs:
         return len(self._line)
 
     def working(self) -> bool:
-        return bool(self._running)
+        """May a running debate give back some of the site's free calls?"""
+        return any(job.reserved for job in list(self._running.values()))
 
     def status(self) -> tuple[int, bool]:
         """Calls left today, and whether a new debate would have to wait.
@@ -160,6 +165,9 @@ class Jobs:
                 if now() < self._pause:
                     raise DatabaseTimeout("The database did not answer a moment ago.")
                 self._store.interrupt_unfinished()
+                if now() - self._deleted >= 3600:  # the database is awake anyway
+                    self._store.delete_old()
+                    self._deleted = now()
                 left, running = self._store.calls_left(self._limit), self._store.running()
                 self._known = known = (moment, now() + (10 if running else 3600), left, running)
             except SQLAlchemyError:
@@ -179,25 +187,41 @@ class Jobs:
 
     def _with_provider(self, left: int) -> int:
         theirs = self._provider_calls_left()
-        return left if theirs is None else min(left, theirs)
+        if theirs is None:
+            return left
+        promised = sum(max(0, job.reserved - job.calls.count) for job in list(self._running.values()))  # not sent yet
+        return min(left, max(0, theirs - promised))
 
     def start(self, request: DebateRequest) -> str:
         """Start a debate or put it in line, and return its id. Raises Busy or NoCallsLeft."""
         with self._changed:
             self._version += 1  # whatever happens now, the page should hear the latest
-            if self._closing:
-                raise Busy
+            self._refuse_if_closing()
             self._clean_up()  # first, so that a failure reserves nothing
             self._store.delete_old()
-            turn = None if self._line else self._turn(request)
+            turn = self._turn(request) if not self._line or self._may_pass(request) else None
+            self._refuse_if_closing()  # the database may have been slow
             if turn is None:
                 return self._join_line(request)
             reserve, use_backup = turn
             debate_id = self._store.create(request.topic, request.mode, reserve, self._limit)
             if debate_id is None:  # taken by another copy of the site just now
                 raise NoCallsLeft(self._store.calls_left(self._limit))
-            self._launch(debate_id, request, use_backup)
+            self._launch(debate_id, request, reserve, use_backup)
             return debate_id
+
+    def _refuse_if_closing(self) -> None:
+        if self._closing:
+            raise Busy
+
+    def _may_pass(self, request: DebateRequest) -> bool:
+        """With a visitor's own key, if places are free and the whole line waits only for the site's free calls."""
+        if not request.ai or len(self._running) >= MAX_RUNNING or any(waiting.ai for _, waiting in self._line):
+            return False
+        try:
+            return self._turn(self._line[0][1]) is None
+        except NoCallsLeft:
+            return True
 
     def _clean_up(self) -> None:
         """Debates that ended here are over, even if that could not be saved."""
@@ -217,7 +241,7 @@ class Jobs:
             return reserve, False
         if self.backup_ready():
             return 0, True  # these calls are not the main model's
-        if running:  # it may give back calls that it does not use
+        if self.working() or self._store.running(holding_calls=True):  # they give back the calls they do not use
             return None
         raise NoCallsLeft(left)
 
@@ -259,7 +283,7 @@ class Jobs:
             if short and not request.ai:
                 continue
             try:
-                turn = self._turn(request)
+                turn = self._unsure.get(debate_id) or self._turn(request)
             except NoCallsLeft:
                 self._store.fail(debate_id, USED_UP, 0)
                 begun = None
@@ -267,18 +291,20 @@ class Jobs:
                 if turn is None:
                     short = True
                     continue
+                self._unsure[debate_id] = turn
                 begun = self._store.begin(debate_id, turn[0], self._limit)
+                del self._unsure[debate_id]
                 if begun is False:  # the calls were taken by another copy just now
                     short = True
                     continue
             self._line.remove(waiting)
             self._version += 1
             if begun:
-                self._launch(debate_id, request, turn[1])
+                self._launch(debate_id, request, *turn)
 
-    def _launch(self, debate_id: str, request: DebateRequest, use_backup: bool) -> None:
+    def _launch(self, debate_id: str, request: DebateRequest, reserved: int, use_backup: bool) -> None:
         self._version += 1
-        job = self._running[debate_id] = _Running()
+        job = self._running[debate_id] = _Running(reserved)
 
         def work() -> None:
             try:
@@ -328,8 +354,11 @@ class Jobs:
             reason = explain(exc, [ai.key] if ai else [])
             log.warning("A debate stopped after %d calls: %s", calls.count, reason)
             used_up = not ai and is_used_up(exc)
-            if used_up and use_backup:
+            switched = getattr(exc, "left_main_because", "")
+            if used_up and (use_backup or switched):
                 self._backup_pause = now() + BACKUP_PAUSE
+            if switched in ("too slow", "busy"):  # then the main model's calls are not used up
+                used_up = False
             if too_long.is_set():
                 message = TOO_LONG
             elif isinstance(exc, CallLimitReached):
@@ -365,8 +394,8 @@ class Jobs:
 
     def shutdown(self) -> None:
         """The host is stopping us. A model call that was already sent is not waited for."""
+        self._closing = True  # before the lock, so that nobody who queues for it starts anything
         with self._changed:
-            self._closing = True
             waiting = [debate_id for debate_id, _ in self._line]
             self._line.clear()
             for job in self._running.values():

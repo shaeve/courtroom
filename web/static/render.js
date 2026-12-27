@@ -23,6 +23,11 @@ export const short = (text) => ([...text].length > 160 ? `${[...text].slice(0, 1
 export const topicText = (tag, text) => [el(tag, {}, short(text)),
   short(text) !== text && el("details", { class: "full" }, el("summary", {}, "Show the full text"), el("p", {}, text))];
 
+// The moderator rewrites every topic, and the verdict is about that sentence, so it is shown unless it only repeats the topic.
+const plain = (text) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+export const statement = (topic, proposition) => (proposition && plain(proposition) !== plain(topic)
+  ? el("p", { class: "statement" }, el("b", {}, "Statement on trial: "), proposition) : null);
+
 const SIDES = { pro: "PRO", con: "CON" };
 const OUTCOMES = { stands: ["Stands", "ok"], weakened: ["Weakened", ""], refuted: ["Refuted", "dash"] };
 export const KINDS = { claim: "Claim check", decision: "Decision", open: "Open question" };
@@ -131,6 +136,7 @@ export function result(debate, actions) {
     const name = oneSided || "pro";
     return el("div", { class: "stack" }, topicText("p", debate.topic),
       el("h1", {}, name === "pro" ? "The case for" : "The case against"),
+      statement(debate.topic, r.plan.proposition),
       el("div", { class: "tabs" }, el("span", { class: "acts" }, actions)),
       noPageRead(r[name]), side(name, r[name], label(name), false), factChecks(r), about);
   }
@@ -143,7 +149,7 @@ export function result(debate, actions) {
   const buttons = tabs([["Points", points], ["Rebuttals", rebuttals], ["Open questions", questions]]);
   return el("div", {},
     el("div", { class: "verdict" },
-      el("div", {}, topicText("p", debate.topic), el("h1", {}, headline(r)), el("p", {}, r.verdict.summary)),
+      el("div", {}, topicText("p", debate.topic), el("h1", {}, headline(r)), statement(debate.topic, r.plan.proposition), el("p", {}, r.verdict.summary)),
       el("div", { class: "score" }, el("b", {}, `${Math.round(r.verdict.confidence * 100)}%`), "judge's confidence")),
     el("div", { class: "stack" }, noPageRead([...r.pro, ...r.con]), warnings(r)),
     el("div", { class: "tabs", role: "group", "aria-label": "Parts of the trial" }, buttons, el("span", { class: "acts" }, actions)),

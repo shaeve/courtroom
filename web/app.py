@@ -31,7 +31,8 @@ from web.store import Debate, Store
 HERE = Path(__file__).parent
 log = logging.getLogger("web")
 mimetypes.add_type("text/javascript", ".js")  # Windows may say text/plain, which browsers refuse to run
-CHECK_SECONDS = 75
+CHECK_SECONDS = 75  # then no new call is sent; one that was already sent may take 2 minutes more
+CHECKS_AT_ONCE = 3
 MESSAGES = {
     "topic": f"Write a topic of 1 to {MAX_TOPIC:,} characters.",
     "ai": "Check the AI settings: a source, a model name and an API key are needed.",
@@ -95,7 +96,7 @@ def create_app(store: Store, jobs: Jobs) -> FastAPI:
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
     app.state.jobs = jobs
     app.add_middleware(Guard)
-    checking, examples = threading.Lock(), _load_examples()
+    checking, examples = threading.BoundedSemaphore(CHECKS_AT_ONCE), _load_examples()
 
     def find(debate_id: str) -> Debate:
         debate = store.get(debate_id)
@@ -154,7 +155,7 @@ def create_app(store: Store, jobs: Jobs) -> FastAPI:
     @app.post("/api/check")
     def check(new: NewCheck) -> dict:
         if not checking.acquire(blocking=False):
-            raise HTTPException(409, "Another connection test is running. Try again in a minute.")
+            raise HTTPException(409, "Other connection tests are running. Try again in a minute.")
         stop = threading.Event()
         timer = threading.Timer(CHECK_SECONDS, stop.set)
         timer.daemon = True

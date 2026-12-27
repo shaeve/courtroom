@@ -5,9 +5,11 @@ from __future__ import annotations
 import re
 import threading
 import time
+from contextvars import ContextVar
 from typing import Any
 
 BUSY = {408, 429, 500, 502, 503, 504, 529}  # 529 is Claude's "Overloaded"
+NO_CREDIT = 402
 USED_UP = ("per-day", "per day", "perday", "insufficient_quota")  # looks busy, but waiting a minute will not help
 LOST_CONNECTION = {"NetworkError", "RemoteProtocolError"}  # by name: some clients use httpx, others httpx2
 TOO_SLOW = {"TimeoutException", "APITimeoutError"}
@@ -17,6 +19,14 @@ MAX_WAIT = 60
 
 class Stopped(RuntimeError):
     """The debate was stopped: its time is up, or the other side failed for good."""
+
+
+class NotSent(Stopped):
+    """Stopped while a call waited for the speed limit, so the service never got it."""
+
+
+# The running call's stop signal, for the speed limits: LangChain asks them itself and tells them nothing.
+current_stop: ContextVar[Any] = ContextVar("current_stop", default=None)
 
 
 def sleep(seconds: float, stop: threading.Event | SideStop | None = None) -> None:  # replaced in tests
@@ -87,7 +97,8 @@ def is_busy(exc: Exception) -> bool:
 
 def is_used_up(exc: Exception) -> bool:
     """True if today's allowance or the credit is gone."""
-    return status_of(exc) in BUSY and _says_used_up(exc)
+    status = status_of(exc)
+    return status == NO_CREDIT or (status in BUSY and _says_used_up(exc))
 
 
 def _asked_wait(exc: Exception) -> float | None:
@@ -114,18 +125,27 @@ def wait_before_retry(exc: Exception, retries_done: int) -> float | None:
     return asked if asked <= MAX_WAIT else None
 
 
+def check_stop(config) -> threading.Event | SideStop | None:
+    """The debate's stop signal, or nothing if it has none. Raises Stopped if it is set."""
+    stop = ((config or {}).get("configurable") or {}).get("stop")
+    if stop and stop.is_set():
+        raise Stopped("The debate was stopped.")
+    return stop
+
+
 def call_model(runnable, messages, config=None):
     """Every try is a real call, so callbacks (and the call limit) see each one."""
-    stop = ((config or {}).get("configurable") or {}).get("stop")
     retries = 0
     while True:
-        if stop and stop.is_set():
-            raise Stopped("The debate was stopped.")
+        stop = check_stop(config)
+        token = current_stop.set(stop)
         try:
             return runnable.invoke(messages, config)
         except Exception as exc:
             wait = wait_before_retry(exc, retries)
             if wait is None:
                 raise
+        finally:
+            current_stop.reset(token)
         sleep(wait, stop)
         retries += 1

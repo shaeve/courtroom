@@ -140,7 +140,7 @@ def test_a_waiting_debate_reserves_its_calls_when_it_begins(store, clock):
     assert store.begin(one, 60, 50) is False and store.get(one).status == "waiting"
     assert store.begin(one, 34, 50) and store.running() == 1 and store.calls_left(50) == 16
     assert store.get(one).created == clock[0]  # the time limit and the page's clock count from here
-    assert store.begin(one, 10, 50) is None and store.calls_left(50) == 16  # only once
+    assert store.begin(one, 34, 50) and store.calls_left(50) == 16  # asked again after a lost answer: reserved only once
     store.fail(one, "m", 4)
     assert store.calls_left(50) == 46
 
@@ -150,7 +150,40 @@ def test_a_waiting_debate_that_went_silent_is_interrupted(store, clock):
     clock[0] += 91
     assert store.get(one).status == "interrupted"
     store.interrupt_unfinished()
-    assert store.get(two).status == "interrupted" and store.begin(two, 34, 50) is None and store.calls_left(50) == 50
+    assert store.get(two).status == "interrupted" and store.calls_left(50) == 50
+
+
+def test_a_waiting_debate_comes_back_if_its_copy_of_the_site_still_has_it(store, clock):
+    """Another copy ended it, because the database had been away for too long."""
+    one, two, gone = (store.create("x", "both", 0, 50, "waiting") for _ in range(3))
+    clock[0] += 91
+    store.interrupt_unfinished()
+    store.still_waiting([one])
+    assert store.get(one).status == "waiting" and store.get(two).status == "interrupted"
+    assert store.begin(two, 34, 50) and store.get(two).status == "running" and store.calls_left(50) == 16
+    store.fail(gone, "m", 0)
+    done = _new(store, 0)
+    store.finish(done, {}, "", 0)
+    assert store.begin(done, 0, 50) is None and store.get(done).status == "done"
+
+
+def test_a_copy_does_not_give_up_its_own_debates(store, clock):
+    running, waiting, other = _new(store), store.create("x", "both", 0, 50, "waiting"), _new(store, 0)
+    store.ours = lambda: {running, waiting}
+    clock[0] += 200  # no sign of life could be saved
+    store.interrupt_unfinished()
+    assert [store.get(i).status for i in (running, waiting, other)] == ["running", "waiting", "interrupted"]
+    store.interrupt_unfinished(own=[running])  # unless the caller says that it is over
+    assert store.get(running).status == "interrupted"
+
+
+def test_nobody_can_read_a_debate_after_its_30_days(store, clock):
+    one = _new(store)
+    store.finish(one, {}, "", 1)
+    clock[0] += 29 * 86400
+    assert store.get(one)
+    clock[0] += 2 * 86400
+    assert store.get(one) is None
 
 
 def test_ids_cannot_be_guessed(store):

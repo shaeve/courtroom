@@ -1,5 +1,5 @@
 // The page: which view is shown, talking to the server, and what this browser remembers.
-import { KINDS, el, message, replace, result, short, stages, topicText } from "./render.js";
+import { KINDS, el, message, replace, result, short, stages, statement, topicText } from "./render.js";
 
 const $ = (id) => document.getElementById(id);
 const MAX_TOPIC = 2000;
@@ -23,12 +23,16 @@ const saved = {
 
 // ---- The server
 class Problem extends Error { constructor(text, status) { super(text); this.status = status; } }
-async function api(path, body) {
-  let reply;
+async function api(path, body, seconds = 30) {
+  let reply, data;
   try {
-    reply = await fetch(path, body ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : {});
-  } catch { throw new Problem("Can't reach the site. Check your connection and try again.", 0); }
-  const data = await reply.json().catch(() => ({}));
+    reply = await fetch(path, { signal: AbortSignal.timeout?.(seconds * 1000),
+      ...(body && { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }) });
+    data = await reply.json().catch((e) => { if (e.name === "TimeoutError") throw e; return {}; });
+  } catch (e) {
+    throw new Problem(e.name === "TimeoutError" ? "The site is taking too long to answer. Please try again in a minute."
+      : "Can't reach the site. Check your connection and try again.", 0);
+  }
   if (!reply.ok) throw new Problem(data.message || "Something went wrong on the site. Please try again.", reply.status);
   return data;
 }
@@ -41,6 +45,11 @@ function show(page, title, ...content) {
   document.title = title ? `${title} - Courtroom` : "Courtroom";
   document.querySelectorAll("nav a").forEach((a) => (a.dataset.page === page ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
   replace($("view"), ...content);
+}
+// Says so if the site needs a moment, so that a click never seems to do nothing.
+async function patiently(page, mine, asked) {
+  const timer = setTimeout(() => { if (mine === view) show(page, "Loading", el("p", { class: "note", role: "status" }, "Loading. This can take a few seconds.")); }, 300);
+  try { return await asked; } finally { clearTimeout(timer); }
 }
 const announce = (text) => { $("announce").textContent = text; };
 
@@ -99,7 +108,7 @@ async function startPage(mine) {
       if (!words) { answer.replaceChildren(message("Write a topic first.")); topic.focus(); return; }
       if (size() > MAX_TOPIC) { answer.replaceChildren(message(`Your text is ${(size() - MAX_TOPIC).toLocaleString("en")} characters too long.`)); topic.focus(); return; }
       try {
-        const { id } = await api("/api/debates", { topic: words, mode, ...(ai && { ai }) });
+        const { id } = await api("/api/debates", { topic: words, mode, ...(ai && { ai }) }, 60);
         session.set("again", null);
         saved.add({ id, topic: words, started: Date.now(), running: true });
         open(`/d/${id}`);
@@ -136,22 +145,24 @@ function showResult(debate, page) {
     try { await navigator.clipboard.writeText(location.href); copy.textContent = "Link copied"; announce("Link copied"); } catch { copy.textContent = "Copy it from the address bar"; }
   } }, "Copy link");
   const actions = [copy, page !== "example" && el("a", { class: "chip", href: `/api/debates/${debate.id}/report.md`, download: "trial-report.md" }, "Download")];
-  show("saved", short(debate.topic), result(debate, actions));
+  show(page === "example" ? "new" : "saved", short(debate.topic), result(debate, actions));
 }
 
 async function examplePage(id, mine) {
   try {
-    const debate = await api(`/api/examples/${encodeURIComponent(id)}`);
+    const debate = await patiently("new", mine, api(`/api/examples/${encodeURIComponent(id)}`));
     if (mine === view) showResult(debate, "example");
   } catch (problem) { if (mine === view) show("new", "Not found", message(problem.message)); }
 }
 
 async function debatePage(id, mine) {
   let last = "", first = true, connected = true;
+  let live = null; // the parts of a running or waiting trial that change; the rest stays, with what the reader opened in it
   const lost = el("div");
   const look = async () => {
     let debate;
-    try { debate = await api(`/api/debates/${encodeURIComponent(id)}`); } catch (problem) {
+    const asked = api(`/api/debates/${encodeURIComponent(id)}`);
+    try { debate = await (first ? patiently("saved", mine, asked) : asked); } catch (problem) {
       if (mine !== view) return true;
       if (problem.status === 404) {
         saved.remove(id);
@@ -172,8 +183,12 @@ async function debatePage(id, mine) {
         const where = debate.place ? `You are number ${debate.place} in line` : "Your trial is waiting in line";
         if (last) announce(where);
         last = now;
-        show("saved", short(debate.topic), el("div", { class: "ask" }, topicText("h1", debate.topic), message(`${where}.`, "good"), lost,
-          el("p", { class: "note" }, "Your trial starts by itself when it is your turn. You can close this page: this link will still show the result.")));
+        if (live?.status !== "waiting") {
+          live = { status: "waiting", line: el("div") };
+          show("saved", short(debate.topic), el("div", { class: "ask" }, topicText("h1", debate.topic), live.line, lost,
+            el("p", { class: "note" }, "Your trial starts by itself when it is your turn. You can close this page: this link will still show the result.")));
+        }
+        live.line.replaceChildren(message(`${where}.`, "good"));
       }
       return false;
     }
@@ -196,9 +211,13 @@ async function debatePage(id, mine) {
       const latest = debate.steps.at(-1);
       if (last && latest) announce(`${debate.steps.length} steps done`);
       last = now;
-      show("saved", short(debate.topic), topicText("h1", debate.topic), stages(debate), lost,
-        slow && message("Still working. Free AI services are sometimes slow. A trial is stopped after 10 minutes.", "good"),
-        el("p", { class: "note" }, "This usually takes a few minutes. You can close this page: this link will still show the result."));
+      if (live?.status !== "running") {
+        live = { status: "running", steps: el("div"), slow: el("div") };
+        show("saved", short(debate.topic), topicText("h1", debate.topic), live.steps, lost, live.slow,
+          el("p", { class: "note" }, "This usually takes a few minutes. You can close this page: this link will still show the result."));
+      }
+      replace(live.steps, statement(debate.topic, new Map(debate.steps).get("framed")), stages(debate));
+      replace(live.slow, slow && message("Still working. Free AI services are sometimes slow. A trial is stopped after 10 minutes.", "good"));
     }
     return false;
   };
@@ -225,7 +244,7 @@ const AGENTS = [["pro", "PRO researcher"], ["con", "CON researcher"], ["judge", 
 
 async function settingsPage(mine) {
   let sources;
-  try { sources = await api("/api/sources"); } catch (problem) { if (mine === view) show("settings", "Settings", message(problem.message)); return; }
+  try { sources = await patiently("settings", mine, api("/api/sources")); } catch (problem) { if (mine === view) show("settings", "Settings", message(problem.message)); return; }
   if (mine !== view) return;
   let ai = session.get("ai", null);
   let chosen = ai?.source || "";
@@ -253,12 +272,12 @@ async function settingsPage(mine) {
     updateStatus();
   };
   const sameAi = (a, b) => ["source", "model", "key"].every((part) => a[part] === b[part]);
-  const test = (button) => whileBusy(button, "Testing, up to a minute", async () => {
+  const test = (button) => whileBusy(button, "Testing, this can take a few minutes", async () => {
     const now = current();
     if (!complete(now)) return;
     answer.replaceChildren();
     try {
-      const { ok, answer_format, errors } = await api("/api/check", { ai: { ...now, roles: {}, answer_format: null } });
+      const { ok, answer_format, errors } = await api("/api/check", { ai: { ...now, roles: {}, answer_format: null } }, 300);
       if (!sameAi(current(), now)) return; // changed while we waited: this answer is about another choice
       answerFormat = answer_format;
       if (ok) use("It works, and it is saved for this tab. Your next trial uses this AI.");
@@ -266,6 +285,13 @@ async function settingsPage(mine) {
     } catch (problem) { if (sameAi(current(), now)) answer.replaceChildren(message(problem.message)); }
   });
 
+  const forget = () => {
+    session.set("ai", null);
+    ai = null;
+    draw();
+    answer.replaceChildren(message("Your key is deleted from this browser. Trials use the site's free AI again.", "good"));
+    updateStatus();
+  };
   const draw = () => {
     const source = sources.find((s) => s.id === chosen);
     answer.replaceChildren();
@@ -286,8 +312,9 @@ async function settingsPage(mine) {
       el("p", { class: "note" }, el("a", { href: source.key_url, target: "_blank", rel: "noopener noreferrer" }, "Get a key"), " from the service. It may charge you: a trial can use up to 34 AI calls."),
       el("h2", {}, "A different model for each agent (optional)"),
       el("div", { class: "agents" }, AGENTS.map(([role, name]) => el("label", {}, name, fields[role]))),
-      el("div", { class: "row" }, el("button", { class: "go" }, "Use this AI"), tester),
-      el("p", { class: "note" }, "The test makes up to 6 calls on your key and checks the main model only. Your key stays in this browser tab and is sent only for a test or your own trials. The site never saves it."));
+      el("div", { class: "row" }, el("button", { class: "go" }, "Use this AI"), tester,
+        el("button", { type: "button", class: "chip", onclick: forget }, "Forget my key")),
+      el("p", { class: "note" }, "The test makes up to 6 calls on your key and checks the main model only. Your key stays in this browser tab and is sent only for a test or your own trials. The site never saves it. On a shared computer, press Forget my key when you are done: a browser can bring back a closed tab."));
   };
   draw();
   show("settings", "Settings", el("div", { class: "ask" }, el("h1", {}, "Choose the AI"),
@@ -320,7 +347,7 @@ async function guidePage() {
     el("p", {}, "Say exactly what you mean, with names, places and dates. \u201cIs this true?\u201d alone gives the researchers nothing to look for."),
     el("h2", {}, "What happens in a trial"),
     steps(
-      "The topic is turned into one clear statement.",
+      "The topic is turned into one clear statement. If it differs from your words, the page shows it as Statement on trial. The verdict is about that statement, so check that it is what you meant.",
       "For a claim, the site looks for published fact-checks and gives them to both sides and the judge.",
       "PRO and CON each search the web, read pages and list their best points.",
       "Each side answers the other.",
@@ -346,7 +373,7 @@ async function guidePage() {
       "Open Settings and choose an AI source.",
       "Choose a model, and paste an API key from that service. The link there shows where to get one.",
       "Press Test connection, then Use this AI. You can also give PRO, CON and the judge different models."),
-    el("p", {}, "The key stays in your browser tab and is gone when you close it. The service may charge you for its use."),
+    el("p", {}, "The key stays in your browser tab and goes when you close it, but most browsers can bring back a closed tab. On a shared computer, press Forget my key in Settings when you are done. The service may charge you for its use."),
     el("h2", {}, "What it can't do"),
     plain(
       "It can be wrong. The result is a summary of the evidence found, not proof. It is not a real court, and its verdict has no legal meaning.",

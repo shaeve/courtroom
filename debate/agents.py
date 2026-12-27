@@ -23,7 +23,7 @@ from langgraph.prebuilt import ToolNode
 from pydantic import BaseModel, ValidationError
 
 from debate.config import TESTED_METHODS, VISITOR_FORMAT, get_structured_method
-from debate.retry import call_model
+from debate.retry import call_model, check_stop
 
 Schema = TypeVar("Schema", bound=BaseModel)
 
@@ -87,6 +87,7 @@ def build_tool_agent(llm: BaseChatModel, tools: Sequence[BaseTool], max_tool_cal
         return {"messages": [reply]}
 
     def run_tools(state: MessagesState, config: RunnableConfig):
+        check_stop(config)
         request = state["messages"][-1]
         left = max_tool_calls - _calls_run(state["messages"])
         searches_left = max_tool_calls if search_limit is None else search_limit - _searches_run(state["messages"])
@@ -266,7 +267,7 @@ def run_agent(agent, system: str, task: str, config: RunnableConfig | None = Non
     messages = result["messages"]
     # Only the last reply: text sent along with an earlier tool request ("Let me search") is not an answer.
     run = AgentRun(text=next((text_of(m) for m in reversed(messages) if isinstance(m, AIMessage)), ""))
-    requested = {call["id"]: call["name"] for m in messages if isinstance(m, AIMessage) for call in m.tool_calls}
+    requested = {call["id"] for m in messages if isinstance(m, AIMessage) for call in m.tool_calls}
     for m in messages:
         if not isinstance(m, ToolMessage) or m.tool_call_id not in requested or not _was_run(m):
             continue
@@ -274,7 +275,7 @@ def run_agent(agent, system: str, task: str, config: RunnableConfig | None = Non
         record = m.artifact if isinstance(m.artifact, dict) else {}
         if m.status == "error" or not record.get("ok"):
             continue
-        name = requested[m.tool_call_id]
+        name = m.name  # not looked up by id: some models number every turn's calls from 0 again
         run.tools_used.append(name)
         if name == "fetch_page":
             run.urls_fetched.update(record.get("urls", []))

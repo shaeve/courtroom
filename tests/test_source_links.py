@@ -210,3 +210,21 @@ def test_addresses_that_differ_only_in_capitals_are_different_pages():
 
 def test_a_page_cannot_put_a_live_link_into_the_report():
     assert _text("\\[click\\](https://evil.example)") == "\\\\\\[click\\\\\\](https://evil.example)"  # every sign is escaped by itself
+
+
+def test_a_reused_call_id_does_not_turn_a_search_result_into_a_read_page():
+    """Some models number the calls of every turn from 0 again."""
+    from langchain_core.messages import AIMessage, ToolMessage
+
+    from debate.agents import run_agent
+
+    def turn(name, url):
+        return [AIMessage("", tool_calls=[{"name": name, "args": {}, "id": "call_0"}]),
+                ToolMessage("t", tool_call_id="call_0", name=name, artifact={"ok": True, "urls": [url]})]
+
+    class Agent:
+        def invoke(self, *args):
+            return {"messages": [*turn("web_search", "https://only.seen"), *turn("fetch_page", "https://was.read"), AIMessage("done")]}
+
+    run = run_agent(Agent(), "s", "t")
+    assert run.urls_fetched == {"https://was.read"} and run.urls_in_search == {"https://only.seen"}

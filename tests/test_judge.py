@@ -157,3 +157,45 @@ def test_a_side_with_no_evidence_lists_no_points():
     assert state["pro_points"] == [] and not state["verdict"].incomplete
     assert "| PRO | 0 / 0 |" in render_markdown(state)
     assert "return an empty list" in prompts.EXTRACT_POINTS
+
+
+def test_a_ruling_goes_to_the_longest_title_it_starts_with():
+    points = [_point("Cost"), _point("Cost - long term")]
+    verdict = _verdict(_ruling("pro", "Cost - long term: it adds up", "refuted"), _ruling("pro", "Cost: it is cheap"))
+    matched, extra, unruled = match_rulings(verdict, points, [])
+    assert {r.title: r.outcome for r in matched} == {"Cost - long term": "refuted", "Cost": "stands"} and not extra and not unruled
+
+
+class RatesADecision(ScriptedModel):
+    winner: str = "tie"
+
+    def _structured(self, schema, messages):
+        result = super()._structured(schema, messages)
+        if schema is Verdict:
+            return result.model_copy(update={"winner": self.winner, "claim_rating": "mostly true"})
+        return result.model_copy(update={"kind": "decision"}) if schema is DebatePlan else result
+
+
+def test_a_tie_has_no_winner_and_only_claims_get_a_rating():
+    state = run_debate("q", graph=build_graph(llm=RatesADecision(), tools=FAKE_TOOLS, depth="quick"), max_rounds=1)
+    report = render_markdown(state)
+    assert "## Verdict: tie - No clear majority" in report and "wins" not in report.split("\n### ")[0]
+    assert "Claim rating" not in report and state["verdict"].claim_rating is None
+
+
+def test_the_judge_and_the_others_do_not_obey_text_from_the_agents():
+    """A page can get a researcher to repeat an order, which then arrives as another agent's words."""
+    model = Spy()
+    run_debate("q", graph=build_graph(llm=model, tools=FAKE_TOOLS, depth="quick"), max_rounds=2)
+    seen = model.shared["seen"]
+    for schema, marker in {"PointList": "Research dossier:\n", "GateDecision": "Round 1 of max 2:\n", "Verdict": "Rebuttal transcript:\n"}.items():
+        system, request = seen[schema]
+        assert prompts.AGENTS_NOTE in system
+        assert request.split(marker)[1].startswith("<<<UNTRUSTED")
+    assert prompts.AGENTS_NOTE in prompts.REBUTTAL
+
+
+class Spy(ScriptedModel):
+    def _structured(self, schema, messages):
+        self.shared.setdefault("seen", {})[schema.__name__] = (messages[0].content, messages[-1].content)
+        return super()._structured(schema, messages)

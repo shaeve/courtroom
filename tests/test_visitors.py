@@ -5,12 +5,12 @@ import time
 
 import pytest
 
-from debate import runner
-from debate.agents import structured_method
+from debate import config, retry, runner
+from debate.agents import build_tool_agent, structured_method
 from debate.config import get_llms
 from debate.providers import SOURCES
 from debate.report import render_markdown
-from debate.retry import Stopped, call_model
+from debate.retry import SideStop, Stopped, call_model
 from debate.schemas import DebatePlan, Point, Ruling, Support, Turn, Verdict
 from debate.usage import CallCounter
 from tests.fakes import FAKE_TOOLS
@@ -120,3 +120,58 @@ def test_text_from_outside_cannot_break_the_report():
     assert "[Read more](" not in report and "![" not in report and "(javascript:" not in report
     assert report.count("(https://example.org/a_%28b%29%7Cc%20d)") == 3
 
+
+
+def _limited(limiter):
+    """A real chat model whose limiter is full, and a stop signal that comes while it waits."""
+    from langchain_core.language_models.fake_chat_models import FakeListChatModel
+
+    class Model(FakeListChatModel):
+        def _call(self, *args, **kwargs):
+            sent.append(1)
+            return super()._call(*args, **kwargs)
+
+    sent, stop, calls = [], threading.Event(), CallCounter()
+    model = Model(responses=["hi"], rate_limiter=limiter)
+    threading.Timer(0.3, stop.set).start()
+    start = time.monotonic()
+    with pytest.raises(Stopped):
+        retry.call_model(model, "hello", {"configurable": {"stop": SideStop(stop)}, "callbacks": [calls]})
+    return sent, calls.count, time.monotonic() - start
+
+
+@pytest.mark.parametrize("source", ["openrouter", "google_genai"])
+def test_waiting_for_the_speed_limit_ends_when_the_debate_is_stopped(source):
+    limiter = config._speeds()[source]
+    if source == "google_genai":
+        for _ in range(limiter.calls):
+            limiter.acquire()
+    else:
+        limiter.requests_per_second = 1 / 60  # the first call has to wait for a minute
+    sent, counted, seconds = _limited(limiter)
+    assert not sent and counted == 0 and seconds < 3
+
+
+def test_a_stopped_debate_opens_no_more_pages():
+    from langchain_core.messages import AIMessage, HumanMessage
+    from langchain_core.tools import tool
+
+    stop, opened = threading.Event(), []
+
+    @tool
+    def fetch_page(url: str) -> str:
+        """Read."""
+        opened.append(url)
+        return "text"
+
+    class Asks:
+        def bind_tools(self, tools):
+            return self
+
+        def invoke(self, messages, config=None):
+            stop.set()  # the time runs out while the model answers
+            return AIMessage("", tool_calls=[{"name": "fetch_page", "args": {"url": "u"}, "id": "1"}])
+
+    with pytest.raises(Stopped):
+        build_tool_agent(Asks(), [fetch_page]).invoke({"messages": [HumanMessage("x")]}, {"configurable": {"stop": stop}})
+    assert not opened

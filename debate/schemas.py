@@ -171,7 +171,8 @@ def match_rulings(
     same_title = lambda a, b: _title_key(a) == _title_key(b)  # noqa: E731
     for fits in (same_title, _names_point):  # exact titles first, so a longer title is never taken by a shorter one
         for i, ruling in enumerate(verdict.rulings):
-            point = next((p for p in open_points if p[0] == ruling.side and fits(ruling.title, p[1])), None)
+            fitting = [p for p in open_points if p[0] == ruling.side and fits(ruling.title, p[1])]
+            point = max(fitting, key=lambda p: len(p[1]), default=None)  # "Cost - long term: ..." is not about "Cost"
             if i not in paired and point:
                 open_points.remove(point)
                 paired[i] = ruling.model_copy(update={"title": point[1]})

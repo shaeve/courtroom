@@ -1,4 +1,4 @@
-"""The background runner: one debate at a time, saved step by step."""
+"""The background runner: a few debates at once and a line behind them, saved step by step."""
 
 import logging
 import threading
@@ -259,6 +259,117 @@ def test_an_ended_trial_that_could_not_be_saved_frees_its_place(store, trials, m
     assert store.get(ids[0]).status == "interrupted"
     trials.end("b", "c", "d")
     jobs.wait(10)
+
+
+def test_nobody_waits_for_calls_that_cannot_come_back(store, trials):
+    """A trial on a visitor's own key holds none of the site's calls."""
+    jobs = Jobs(store, daily_limit=0)
+    _start(jobs, "mine", ai=AI)
+    with pytest.raises(NoCallsLeft):
+        jobs.start(DebateRequest("free", "both"))
+    assert not jobs.working()
+    trials.end("mine")
+    jobs.wait(10)
+
+
+def test_a_line_for_free_calls_does_not_block_a_visitors_own_key(store, trials, monkeypatch):
+    monkeypatch.setattr(jobs_module, "MAX_WAITING", 2)
+    jobs = Jobs(store, daily_limit=50)
+    _start(jobs, "a", "b", "c")  # b and c wait for calls, two places are empty
+    (mine,) = _start(jobs, "mine", ai=AI)
+    assert jobs.place(mine) is None and jobs.waiting() == 2
+    _start(jobs, "mine too", ai=AI)
+    with pytest.raises(Busy):  # now every place is taken
+        jobs.start(DebateRequest("third", "both", AI))
+    trials.end("a", "b", "c", "mine", "mine too")
+    jobs.wait(10)
+
+
+def test_the_providers_number_does_not_know_what_we_have_promised(store, trials):
+    jobs = Jobs(store, daily_limit=1000, provider_calls_left=lambda: 40)  # nothing was sent yet, so it stays 40
+    first, second = _start(jobs, "a", "b")
+    assert jobs.place(first) is None and jobs.place(second) == 1 and jobs.status()[0] == 6
+    trials.end("a", "b")
+    jobs.wait(10)
+    assert trials.topics == ["a", "b"]
+
+
+def test_shutdown_does_not_queue_behind_a_slow_database(store, trials, monkeypatch):
+    jobs = Jobs(store, daily_limit=1000)
+    real = store.delete_old
+    monkeypatch.setattr(store, "delete_old", lambda: (time.sleep(1), real()))
+    turned_away = []
+
+    def start(n):
+        try:
+            jobs.start(DebateRequest(str(n), "both", AI))
+        except Busy:
+            turned_away.append(n)
+
+    threads = [threading.Thread(target=start, args=(n,)) for n in range(6)]
+    for thread in threads:
+        thread.start()
+    time.sleep(0.2)
+    began = time.monotonic()
+    jobs.shutdown()
+    assert time.monotonic() - began < 3
+    for thread in threads:
+        thread.join(5)
+    assert len(turned_away) == 6 and not trials.topics
+
+
+def test_a_place_in_line_survives_a_long_database_failure(store, trials, monkeypatch):
+    jobs = Jobs(store, daily_limit=1000)
+    ids = _start(jobs, "a", "b", "c", "d")
+    later = time.time() + 200
+    monkeypatch.setattr(store_module, "now", lambda: later)  # no sign of life could be saved for 200 seconds
+    assert store.get(ids[3]).status == "waiting" and store.get(ids[0]).status == "running"
+    trials.end("a", "b", "c", "d")
+    jobs.wait(10)
+    assert trials.topics[-1] == "d"
+
+
+def test_a_start_whose_confirmation_got_lost_still_runs(store, trials, monkeypatch):
+    jobs = Jobs(store, daily_limit=1000)
+    ids = _start(jobs, "a", "b", "c", "d")
+    real, lost = store.begin, []
+
+    def begin(*args):
+        reply = real(*args)
+        if not lost:
+            lost.append(1)
+            raise OperationalError("s", {}, Exception("connection lost"))
+        return reply
+
+    monkeypatch.setattr(store, "begin", begin)
+    trials.end("a", "b", "c", "d")
+    jobs.wait(10)
+    assert lost and trials.topics[-1] == "d" and store.get(ids[3]).status == "failed" and store.calls_left(1000) == 1000
+
+
+def test_a_backup_that_runs_out_in_the_middle_is_paused_too(store, monkeypatch):
+    class Refused(Exception):
+        status_code = 429
+
+    def refuse(*args, **kwargs):
+        exc = Refused("limit: requests per day")
+        exc.left_main_because = "too slow"
+        raise exc
+
+    _fake_run(monkeypatch, refuse)
+    jobs = Jobs(store, daily_limit=50, backup=True)
+    debate = _finish(jobs, store, DebateRequest("x", "both"))
+    assert not jobs.backup_ready()
+    assert "isn't responding" in debate.message  # the main model was only slow, so "used up" would be wrong
+
+
+def test_old_debates_are_deleted_while_nobody_starts_one(store, monkeypatch):
+    jobs, clock, deleted = Jobs(store, daily_limit=50), [0.0], []
+    monkeypatch.setattr(jobs_module, "now", lambda: clock[0])
+    monkeypatch.setattr(store, "delete_old", lambda: deleted.append(clock[0]))
+    for clock[0] in (0.0, 60.0, 3700.0):
+        jobs.status()
+    assert deleted == [0.0, 3700.0]
 
 
 def test_a_waiting_trial_reports_that_it_is_alive(store, trials, monkeypatch):

@@ -6,6 +6,8 @@ import threading
 
 from langchain_core.callbacks import BaseCallbackHandler
 
+from debate.retry import NotSent
+
 
 class CallLimitReached(RuntimeError):
     pass
@@ -29,3 +31,8 @@ class CallCounter(BaseCallbackHandler):
             if self.limit is not None and self.count >= self.limit:
                 raise CallLimitReached(f"This run reached its limit of {self.limit} model calls.")
             self.count += 1
+
+    def on_llm_error(self, error: BaseException, **kwargs) -> None:
+        if isinstance(error, NotSent):  # LangChain reports the start before it waits for the speed limit
+            with self._lock:
+                self.count -= 1

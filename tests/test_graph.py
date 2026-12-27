@@ -1,5 +1,6 @@
 from langchain_core.messages import ToolMessage
 
+from debate import prompts
 from debate.agents import build_tool_agent, run_agent
 from debate.graph import build_graph, run_debate
 from debate.report import render_markdown
@@ -126,3 +127,15 @@ def test_report_contains_expected_sections():
     for section in ("## Verdict:", "### Majority count", "## Pros", "## Cons", "## Judge's rulings", "## Rebuttal transcript"):
         assert section in md
     assert "Claim rating" in md and REAL_URL in md
+
+
+def test_an_edited_proposition_is_also_what_both_sides_search_for():
+    graph = build_graph(llm=ScriptedModel(), tools=FAKE_TOOLS, human_review=True, depth="quick")
+    plan = run_debate("q", graph=graph, max_rounds=1, on_interrupt=lambda payload: "Cats are better than dogs")["plan"]
+    assert plan.proposition == "Cats are better than dogs" == plan.pro_queries[0] == plan.con_queries[0]
+    assert len(plan.pro_queries) == len(plan.con_queries) == 1
+
+
+def test_the_moderator_must_keep_the_meaning():
+    text = " ".join(prompts.MODERATOR_FRAME.split())
+    assert "Keep the user's meaning" in text and "never add or drop a 'not'" in text

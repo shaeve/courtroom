@@ -4,6 +4,8 @@ import logging
 import os
 import subprocess
 import sys
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -362,3 +364,35 @@ def test_the_website_never_sends_traces(started, monkeypatch):
     utils.get_env_var.cache_clear()
     assert not utils.tracing_is_enabled()
     utils.get_env_var.cache_clear()
+
+
+def test_the_examples_are_complete_real_trials(site):
+    listed = site.get("/api/examples").json()
+    assert listed and set(listed[0]) == {"id", "topic", "kind"}
+    for entry in listed:
+        example = site.get(f"/api/examples/{entry['id']}").json()
+        result = example["result"]
+        assert example["status"] == "done" and example["mode"] == "both" and result["verdict"]["summary"] and result["model"]
+        assert result["pro"] and result["con"] and all(p["ruling"] for p in result["pro"] + result["con"])
+        linked = [s for p in result["pro"] + result["con"] for s in p["support"]]
+        assert linked and all(s["passage"] and s["url"].startswith("https://") for s in linked)
+    assert site.get("/api/examples/nothing").status_code == 404
+
+
+def test_three_connection_tests_can_run_at_once(site, monkeypatch):
+    go, running = threading.Event(), threading.Semaphore(0)
+    monkeypatch.setattr(app_module, "get_llms", lambda *args: ("model", {}))
+
+    def slow(llm, secrets, stop):
+        running.release()
+        go.wait(10)
+        return {"tools": True, "function_calling": False, "json_schema": True, "calls": 3, "errors": []}
+
+    monkeypatch.setattr(app_module, "check_model", slow)
+    with ThreadPoolExecutor(3) as pool:
+        first = [pool.submit(site.post, "/api/check", json={"ai": AI}) for _ in range(3)]
+        assert all(running.acquire(timeout=5) for _ in range(3))
+        assert site.post("/api/check", json={"ai": AI}).status_code == 409
+        go.set()
+        assert [f.result().status_code for f in first] == [200] * 3
+    assert site.post("/api/check", json={"ai": AI}).status_code == 200

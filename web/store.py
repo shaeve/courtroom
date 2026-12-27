@@ -5,16 +5,17 @@ from __future__ import annotations
 import secrets
 import threading
 import time
-from collections.abc import Collection, Iterator
+from collections.abc import Callable, Collection, Iterator
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from typing import Any, NamedTuple
 
-from sqlalchemy import JSON, Column, Connection, Float, Integer, MetaData, String, Table, Text, create_engine, delete, func, or_, select, update
+from sqlalchemy import JSON, Column, Connection, Float, Integer, MetaData, String, Table, Text, and_, create_engine, delete, func, or_, select, update
 from sqlalchemy.dialects import postgresql, sqlite
 
 KEEP_DAYS = 30
 OPEN = ("waiting", "running")
+IN_LINE = ("waiting", "interrupted")  # what a debate in line can look like
 SILENT = 90  # seconds without a sign of life, after which a running debate counts as dead
 now = time.time  # replaced in tests
 
@@ -82,6 +83,8 @@ class Store:
         # Hosts close idle connections, so each is tested before use. Errors must not repeat topics or private links.
         self._engine = create_engine(url, pool_pre_ping=True, pool_timeout=5, hide_parameters=True, connect_args=postgres)
         self._ready, self._preparing = False, threading.Lock()
+        # The debates that this copy of the site still has. Silence cannot mean that it lost them.
+        self.ours: Callable[[], Collection[str]] = tuple
 
     def prepare(self) -> None:
         """Make the tables. Done before the first use, so that the site can start while its database is away."""
@@ -117,13 +120,18 @@ class Store:
                                .values(calls=_days.c.calls + calls)).rowcount)
 
     def begin(self, debate_id: str, reserve: int, limit: int) -> bool | None:
-        """A waiting debate's turn. False if too few calls are left, None if it is not waiting any more."""
+        """A waiting debate's turn. False if too few calls are left, None if it is over or deleted.
+
+        Only the copy of the site that has it in line may ask. So "running" means that the answer to its first try was
+        lost, and "interrupted" that another copy gave it up during a long database failure.
+        """
         day = today()
         with self._db() as db:
-            begun = db.execute(update(_debates).where(_debates.c.id == debate_id, _debates.c.status == "waiting").values(
+            begun = db.execute(update(_debates).where(_debates.c.id == debate_id, _debates.c.status.in_(IN_LINE)).values(
                 status="running", day=day, reserved=reserve, created=now(), seen=now()))
             if not begun.rowcount:
-                return None
+                status = db.execute(select(_debates.c.status).where(_debates.c.id == debate_id)).scalar()
+                return True if status == "running" else None
             if not self._reserve(db, day, reserve, limit):
                 db.rollback()
                 return False
@@ -131,7 +139,7 @@ class Store:
 
     def still_waiting(self, debate_ids: Collection[str]) -> None:
         with self._db() as db:
-            db.execute(update(_debates).where(_debates.c.id.in_(debate_ids), _debates.c.status == "waiting").values(seen=now()))
+            db.execute(update(_debates).where(_debates.c.id.in_(debate_ids), _debates.c.status.in_(IN_LINE)).values(status="waiting", seen=now()))
 
     def progress(self, debate_id: str, step: str, detail: str, used: int) -> None:
         """Only the debate's own thread writes its steps, so reading and then writing is safe.
@@ -179,14 +187,16 @@ class Store:
             unused = held - min(spent, row.reserved)
             db.execute(update(_days).where(_days.c.day == row.day).values(calls=_days.c.calls - unused))
 
-    def running(self) -> int:
-        """How many debates run, in this and other copies of the site."""
+    def running(self, holding_calls: bool = False) -> int:
+        """How many debates run, in this and other copies of the site. Or only those that hold some of the site's calls."""
         with self._db() as db:
-            return db.execute(select(func.count()).where(_debates.c.status == "running", _debates.c.seen >= now() - SILENT)).scalar_one()
+            return db.execute(select(func.count()).where(_debates.c.status == "running", _debates.c.seen >= now() - SILENT,
+                                                         _debates.c.reserved >= int(holding_calls))).scalar_one()
 
     def interrupt_unfinished(self, own: Collection[str] = ()) -> None:
         """End what went silent, and `own`, which the caller knows are over. During an update another copy may still be working."""
-        over = or_(_debates.c.seen < now() - SILENT, _debates.c.id.in_(own))
+        silent = and_(_debates.c.seen < now() - SILENT, _debates.c.id.not_in(self.ours()))
+        over = or_(silent, _debates.c.id.in_(own))
         with self._db() as db:
             rows = db.execute(select(_debates.c.id, _debates.c.used).where(_debates.c.status.in_(OPEN), over)).all()
         for row in rows:
@@ -195,7 +205,9 @@ class Store:
     def get(self, debate_id: str) -> Debate | None:
         with self._db() as db:
             row = db.execute(select(_debates).where(_debates.c.id == debate_id)).first()
-        if row and row.status in OPEN and row.seen < now() - SILENT:
+        if row and row.created < now() - KEEP_DAYS * 86400:  # it may take a while until somebody deletes it
+            return None
+        if row and row.status in OPEN and debate_id not in self.ours() and row.seen < now() - SILENT:
             self.interrupt(debate_id, row.used)
             return self.get(debate_id)
         return Debate(*[getattr(row, name) for name in Debate._fields]) if row else None

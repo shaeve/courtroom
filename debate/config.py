@@ -8,10 +8,10 @@ from dataclasses import dataclass
 
 from dotenv import load_dotenv
 from langchain_core.language_models.chat_models import BaseChatModel
-from langchain_core.rate_limiters import BaseRateLimiter, InMemoryRateLimiter
+from langchain_core.rate_limiters import BaseRateLimiter
 
 from debate.providers import build_model
-from debate.speed import PerMinute
+from debate.speed import EvenlySpaced, PerMinute
 
 load_dotenv()
 
@@ -23,7 +23,7 @@ TESTED_METHODS = {DEFAULT_MODEL.removeprefix("openrouter:"): "json_schema"}
 
 def _speeds() -> dict[str, BaseRateLimiter]:
     """For each source: OpenRouter's free models allow 20 calls a minute, and Gemini's free tier 15."""
-    return {"openrouter": InMemoryRateLimiter(requests_per_second=18 / 60, check_every_n_seconds=0.1, max_bucket_size=1),
+    return {"openrouter": EvenlySpaced(requests_per_second=18 / 60, check_every_n_seconds=0.1, max_bucket_size=1),
             "google_genai": PerMinute(14)}
 
 
@@ -38,7 +38,7 @@ def get_model_spec() -> str:
 
 
 def get_backup_spec() -> str | None:
-    """Used when the main model is too busy, or used up for today, at the start of a debate. Unset by default."""
+    """Takes over when the main model is too slow, too busy or used up for today, also in the middle of a debate. Unset by default."""
     return os.getenv("DEBATE_BACKUP_MODEL") or None
 
 

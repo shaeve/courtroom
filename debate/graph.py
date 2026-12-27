@@ -224,7 +224,8 @@ def build_graph(
         if answer is False:
             return {"plan_approved": False}
         if isinstance(answer, str) and answer.strip():
-            return {"plan": plan.model_copy(update={"proposition": answer.strip()}), "plan_approved": True}
+            new = answer.strip()  # and no longer the searches for the old one
+            return {"plan": plan.model_copy(update={"proposition": new, "pro_queries": [new], "con_queries": [new]}), "plan_approved": True}
         return {"plan_approved": True}
 
     def fact_check(state: DebateState):
@@ -278,7 +279,7 @@ def build_graph(
             request = [
                 SystemMessage(content=prompts.EXTRACT_POINTS.format(points=n_points, side=side.upper())),
                 HumanMessage(content=f"Proposition: {plan.proposition}\nSide: {label}\n\n{_opened_pages_block(pages)}"
-                                     f"Research dossier:\n{run.text}"),
+                                     f"Research dossier:\n{_untrusted(run.text)}"),
             ]
 
             def extract(messages: list[BaseMessage]) -> list[Point]:
@@ -317,7 +318,7 @@ def build_graph(
             parts = [_plan_block(state), f"YOUR points:\n{_format_points(mine)}", f"OPPONENT's points:\n{_format_points(theirs)}"]
             last = [t.content for t in state.get("transcript", []) if t.side == other and t.round == this_round - 1]
             if last:
-                parts.append("Opponent's last rebuttal:\n" + "\n\n".join(last))
+                parts.append("Opponent's last rebuttal:\n" + _untrusted("\n\n".join(last)))
             if state.get("focus"):
                 parts.append(f"Moderator focus for this round: {state['focus']}")
             system = prompts.REBUTTAL.format(SIDE=side.upper(), label=getattr(plan, SIDE_LABEL[side]))
@@ -338,7 +339,7 @@ def build_graph(
         decision = ask_structured(
             llms["moderator"], GateDecision,
             [SystemMessage(content=prompts.GATE),
-             HumanMessage(content=f"{_plan_block(state)}\n\nRound {completed} of max {cap}:\n{recent}")],
+             HumanMessage(content=f"{_plan_block(state)}\n\nRound {completed} of max {cap}:\n{_untrusted(recent)}")],
             config,
         )
         return {
@@ -355,7 +356,7 @@ def build_graph(
         )
         brief = (
             f"{_plan_block(state)}\n\nPRO points:\n{_format_points(state.get('pro_points', []))}\n\n"
-            f"CON points:\n{_format_points(state.get('con_points', []))}\n\nRebuttal transcript:\n{transcript}"
+            f"CON points:\n{_format_points(state.get('con_points', []))}\n\nRebuttal transcript:\n{_untrusted(transcript)}"
             + _fact_check_block(state.get("fact_checks") or [])
         )
 
@@ -367,7 +368,8 @@ def build_graph(
                 llms["judge"], Verdict, [SystemMessage(content=system), HumanMessage(content=text)], config
             )
             _, _, unruled = match_rulings(verdict, state.get("pro_points", []), state.get("con_points", []))
-            return verdict.model_copy(update={"unruled_points": unruled})
+            rating = verdict.claim_rating if state["plan"].kind == "claim" else None  # a decision is not true or false
+            return verdict.model_copy(update={"unruled_points": unruled, "claim_rating": rating})
 
         verdict = rule(brief)
         if verdict.incomplete:  # one retry, then report the gap instead of hiding it

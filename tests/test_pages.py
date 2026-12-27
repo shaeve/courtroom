@@ -89,3 +89,13 @@ def test_the_guide_explains_every_label_and_the_limits():
 
 def test_old_links_to_the_about_page_open_the_guide():
     assert '"#about": guidePage' in _read("app.js")
+
+
+def test_the_page_shows_which_statement_was_judged():
+    """The moderator rewrites every topic, so the rating can be about a different sentence."""
+    assert _read("render.js").count("statement(debate.topic, r.plan.proposition)") == 2  # full and one-sided trials
+    assert "statement(debate.topic, new Map(debate.steps)" in _read("app.js")  # and while it runs
+
+
+def test_every_request_has_a_time_limit():
+    assert _read("app.js").count("fetch(") == 1 and "AbortSignal.timeout" in _read("app.js")

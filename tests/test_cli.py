@@ -113,3 +113,42 @@ def test_a_missing_rebuttal_is_shown_in_the_report(openrouter, monkeypatch, caps
     openrouter.script = script
     assert _run_cli(monkeypatch, openrouter.model) == 0
     assert "(The model returned no rebuttal.)" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("bad", ["folder", "file/r.md"])
+def test_a_report_path_that_cannot_work_is_refused_before_any_call(tmp_path, monkeypatch, capsys, bad):
+    (tmp_path / "folder").mkdir()
+    (tmp_path / "file").write_text("keep me")
+    monkeypatch.setattr(main, "run", lambda *args, **kwargs: pytest.fail("a run was started"))
+    monkeypatch.setattr(sys, "argv", ["main.py", "x", "--out", str(tmp_path / bad)])
+    assert main.main() == 2
+    err = capsys.readouterr().err
+    assert "--out" in err and "Traceback" not in err and (tmp_path / "file").read_text() == "keep me"
+
+
+def test_a_failed_run_leaves_the_old_report_alone(tmp_path, openrouter, monkeypatch):
+    (tmp_path / "r.md").write_text("old")
+    openrouter.script = lambda request: 400
+    assert _run_cli(monkeypatch, openrouter.model, "--out", str(tmp_path / "r.md")) == 1
+    assert (tmp_path / "r.md").read_text() == "old"
+    assert _run_cli(monkeypatch, openrouter.model, "--out", str(tmp_path / "new.md")) == 1
+    assert not (tmp_path / "new.md").exists()
+
+
+def test_a_report_that_cannot_be_written_is_printed(tmp_path, monkeypatch, capsys):
+    real = main.Path.write_text
+    monkeypatch.setattr(main.Path, "write_text", lambda self, *a, **k: (_ for _ in ()).throw(OSError("disk full"))
+                        if self.name == "r.md" else real(self, *a, **k))
+    assert _run_cli(monkeypatch, ScriptedModel(), "--out", str(tmp_path / "r.md")) == 1
+    said = capsys.readouterr()
+    assert "## Verdict:" in said.out and "disk full" in said.err
+
+
+def test_any_language_can_be_printed_to_a_file(tmp_path):
+    """Windows gives a redirected program an old encoding without Hindi letters."""
+    import os
+    import subprocess
+
+    code = "import main; main._any_language(); print('\\u0939\\u093f\\u0928\\u094d\\u0926\\u0940')"
+    done = subprocess.run([sys.executable, "-c", code], capture_output=True, env=os.environ | {"PYTHONIOENCODING": "cp1252", "PYTHONUTF8": "0"})
+    assert done.returncode == 0 and "हिन्दी" in done.stdout.decode("utf-8")

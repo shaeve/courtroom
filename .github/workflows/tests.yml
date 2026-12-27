@@ -28,6 +28,20 @@ jobs:
           python-version-file: .python-version
       - run: pip install -r requirements.lock pytest
       - run: python -m pytest -q
+  install: # what the README tells people to do, with the newest packages it allows
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.12", "3.14"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+      - run: pip install -r requirements.txt
+      - run: python -m pytest -q
   image: # what a host builds: the site must start in it and answer, within the free plan's memory
     runs-on: ubuntu-latest
     timeout-minutes: 15

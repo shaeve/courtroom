@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import codecs
 import ipaddress
 import os
 import re
 import socket
 import sys
+import time
+import zlib
 from collections.abc import Sequence
 from dataclasses import dataclass
 from html.parser import HTMLParser
@@ -19,12 +22,20 @@ TAVILY_URL = "https://api.tavily.com"
 FIRECRAWL_SCRAPE_URL = "https://api.firecrawl.dev/v2/scrape"
 MAX_DOWNLOAD_BYTES = 2_000_000
 MAX_REDIRECTS = 3
+PAGE_SECONDS = 30  # for one page in all, however slowly it answers
+TEXT_TYPES = re.compile(r"text/(?!event-stream)|application/(json|xml|xhtml\+xml|[\w.-]+\+(json|xml))$")
+# The page names its encoding. Others are read as UTF-8, because Python also knows some that take minutes to decode.
+ENCODINGS = re.compile(r"(utf-(8|8-sig|16|16-le|16-be)|ascii|iso8859-\d+|cp\d+|gb2312|gbk|gb18030|big5|shift_jis|euc_(jp|kr)|koi8-[ru])$")
 USER_AGENT = "Mozilla/5.0 (compatible; CourtroomBot/1.0)"
 PRIVATE_ADDRESS = "Refusing to fetch a private, loopback or link-local address."
 _told: set[str] = set()  # reasons already reported, so a debate with ten searches says it once
 
 
-class NotAllowed(ValueError):
+class PageError(ValueError):
+    """A page we could not read. The message is always our own words: a page must not reach the model through it."""
+
+
+class NotAllowed(PageError):
     """Our own rules forbid this address."""
 
 
@@ -163,12 +174,43 @@ def _fetch_with_firecrawl(url: str, api_key: str) -> str:
     return markdown
 
 
+class _Timed(httpcore.NetworkStream):
+    """A connection that ends at a fixed moment. The usual timeout starts again with every byte."""
+
+    def __init__(self, stream: httpcore.NetworkStream, end: float) -> None:
+        self._stream, self._end = stream, end
+
+    def _left(self, timeout: float | None) -> float:
+        left = self._end - time.monotonic()
+        if left <= 0:
+            raise httpcore.ReadTimeout("The page took too long.")
+        return left if timeout is None else min(left, timeout)
+
+    def read(self, max_bytes, timeout=None):  # noqa: ANN001
+        return self._stream.read(max_bytes, self._left(timeout))
+
+    def write(self, buffer, timeout=None):  # noqa: ANN001
+        self._stream.write(buffer, self._left(timeout))
+
+    def close(self) -> None:
+        self._stream.close()
+
+    def start_tls(self, ssl_context, server_hostname=None, timeout=None):  # noqa: ANN001
+        return _Timed(self._stream.start_tls(ssl_context, server_hostname, self._left(timeout)), self._end)
+
+    def get_extra_info(self, info):  # noqa: ANN001
+        return self._stream.get_extra_info(info)
+
+
 class _CheckedBackend(httpcore.SyncBackend):
-    """Connects only to an address that passed the check.
+    """Connects only to an address that passed the check, and only for as long as one page may take.
 
     Checking a name and then connecting by name are two lookups, and a hostile site can answer them
     differently. Here one lookup serves both. The request keeps the name, so certificates still work.
     """
+
+    def __init__(self) -> None:
+        self._end = time.monotonic() + PAGE_SECONDS
 
     def connect_tcp(self, host, port, timeout=None, local_address=None, socket_options=None):  # noqa: ANN001
         try:
@@ -179,18 +221,61 @@ class _CheckedBackend(httpcore.SyncBackend):
             raise httpcore.ConnectError(PRIVATE_ADDRESS)
         for address in addresses[:-1]:  # for example, no IPv6 on this network: try the next one
             try:
-                return super().connect_tcp(address, port, timeout, local_address, socket_options)
+                return self._connect(address, port, timeout, local_address, socket_options)
             except (httpcore.ConnectError, httpcore.ConnectTimeout):
                 continue
-        return super().connect_tcp(addresses[-1], port, timeout, local_address, socket_options)
+        return self._connect(addresses[-1], port, timeout, local_address, socket_options)
+
+    def _connect(self, address, port, timeout, *options):  # noqa: ANN001, ANN002
+        left = self._end - time.monotonic()
+        if left <= 0:
+            raise httpcore.ConnectTimeout("The page took too long.")
+        return _Timed(super().connect_tcp(address, port, min(left, timeout or left), *options), self._end)
 
 
 def _checked_client() -> httpx.Client:
     transport = httpx.HTTPTransport()
     # httpx has no public option for this. trust_env=False: a proxy would do its own, unchecked, lookup.
     transport._pool = httpcore.ConnectionPool(ssl_context=httpx.create_ssl_context(), network_backend=_CheckedBackend())
-    return httpx.Client(transport=transport, trust_env=False, timeout=20, headers={"User-Agent": USER_AGENT},
+    return httpx.Client(transport=transport, trust_env=False, timeout=20, headers={"User-Agent": USER_AGENT, "Accept-Encoding": "gzip"},
                         follow_redirects=False)
+
+
+def _body(resp: httpx.Response) -> bytes:
+    """At most MAX_DOWNLOAD_BYTES, before and after unpacking: a few hundred bytes can unpack to gigabytes."""
+    packed = resp.headers.get("content-encoding", "").strip().lower()
+    if packed not in ("", "identity", "gzip"):  # we asked for gzip or nothing
+        raise PageError("its compression is not supported")
+    body = b""
+    for chunk in resp.iter_raw(65_536):
+        body += chunk
+        if len(body) > MAX_DOWNLOAD_BYTES:
+            break
+    if packed == "gzip":
+        try:
+            return zlib.decompressobj(wbits=31).decompress(body, MAX_DOWNLOAD_BYTES)
+        except zlib.error as exc:
+            raise PageError("its compression is broken") from exc
+    return body[:MAX_DOWNLOAD_BYTES]
+
+
+def _encoding(resp: httpx.Response) -> str:
+    try:
+        name = codecs.lookup(resp.charset_encoding or "utf-8").name
+    except (LookupError, ValueError):
+        return "utf-8"
+    return name if ENCODINGS.match(name) else "utf-8"
+
+
+def why(exc: Exception) -> str:
+    """The reason in our own words. Status lines, headers and addresses are written by the page's owner."""
+    if isinstance(exc, PageError):
+        return str(exc)
+    if isinstance(exc, httpx.HTTPStatusError):
+        return f"the site answered with error {exc.response.status_code}"
+    if isinstance(exc, httpx.TimeoutException):
+        return "the page took too long"
+    return PRIVATE_ADDRESS if PRIVATE_ADDRESS in str(exc) else "the connection failed"
 
 
 def _fetch_plain(url: str) -> str:
@@ -198,6 +283,8 @@ def _fetch_plain(url: str) -> str:
     with _checked_client() as client:
         for _ in range(MAX_REDIRECTS + 1):
             error = validate_public_url(current)
+            if error and current != url and error != PRIVATE_ADDRESS:
+                error = "it leads to an address that cannot be read"
             if error:
                 raise NotAllowed(error)
             with client.stream("GET", current) as resp:
@@ -205,17 +292,12 @@ def _fetch_plain(url: str) -> str:
                     current = urljoin(current, resp.headers["location"])
                     continue
                 resp.raise_for_status()
-                ctype = resp.headers.get("content-type", "").lower()
-                if ctype and not any(kind in ctype for kind in ("text/", "html", "json", "xml")):
-                    raise ValueError(f"not a text page ({ctype})")  # a PDF, for example, would decode to junk
-                body = b""
-                for chunk in resp.iter_bytes():
-                    body += chunk
-                    if len(body) > MAX_DOWNLOAD_BYTES:
-                        break
-                text = body.decode(resp.encoding or "utf-8", errors="replace")
+                ctype = resp.headers.get("content-type", "").partition(";")[0].strip().lower()
+                if ctype and not TEXT_TYPES.match(ctype):
+                    raise PageError("not a text page")  # a PDF, for example, would decode to junk
+                text = _body(resp).decode(_encoding(resp), errors="replace")
                 return html_to_text(text) if "html" in ctype or "<html" in text[:500].lower() else text
-    raise ValueError("Too many redirects")
+    raise PageError("too many redirects")
 
 
 def _fetch_with_tavily(url: str, key: str) -> str:
@@ -241,7 +323,7 @@ def read_page(url: str) -> str:
         text = _fetch_plain(url).strip()
         if text:
             return text
-        problem: Exception = ValueError("no readable text")
+        problem: Exception = PageError("no readable text")
     except Exception as exc:  # noqa: BLE001
         problem = exc
     tavily = os.getenv("TAVILY_API_KEY", "").strip()

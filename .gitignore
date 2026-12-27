@@ -17,7 +17,6 @@ venv/
 *.sqlite
 *.sqlite3
 reports/
-eval/results/
 *.log
 
 # OS / editor

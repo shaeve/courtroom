@@ -91,7 +91,8 @@ def render_markdown(state: DebateState) -> str:
     tally = compute_tally(verdict, pro_points, con_points)
     matched, unmatched, unruled = match_rulings(verdict, pro_points, con_points)
     winner_label = {"pro": plan.pro_label, "con": plan.con_label, "tie": "No clear majority"}[verdict.winner]
-    out.append(f"## Verdict: {verdict.winner.upper()} wins - {_text(winner_label)} (confidence {verdict.confidence:.0%})\n")
+    result = "tie" if verdict.winner == "tie" else f"{verdict.winner.upper()} wins"
+    out.append(f"## Verdict: {result} - {_text(winner_label)} (confidence {verdict.confidence:.0%})\n")
     if unruled:
         out.append(
             f"> **Warning: Incomplete verdict.** The judge gave no ruling on {tally.unruled} of "

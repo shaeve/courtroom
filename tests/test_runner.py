@@ -318,3 +318,11 @@ def test_recovered_retries_do_not_use_up_the_debate(openrouter, run):
     openrouter.script = busy_first(7)
     with pytest.raises(CallLimitReached, match="21"):
         run(mode="pros")
+
+
+def test_a_failed_backup_says_why_the_main_model_was_left(openrouter, run, monkeypatch):
+    monkeypatch.setenv("DEBATE_BACKUP_MODEL", "openrouter:backup/model:free")
+    openrouter.script = lambda request: 429  # busy, then the backup is busy too
+    with pytest.raises(Exception, match="slow down") as caught:
+        run()
+    assert caught.value.left_main_because == "busy"

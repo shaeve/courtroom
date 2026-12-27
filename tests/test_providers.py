@@ -221,3 +221,9 @@ def test_all_debates_on_the_owners_gemini_key_share_one_speed_limit(monkeypatch)
     assert one.rate_limiter is two.rate_limiter and one.rate_limiter.calls < 15
     theirs = get_llm(spec, api_key=CALLER)
     assert theirs.rate_limiter and theirs.rate_limiter is not one.rate_limiter
+
+
+def test_no_credit_left_counts_as_used_up_so_the_backup_can_take_over(services):
+    services.status, services.message = 402, "Insufficient credits"
+    error = _fail(get_llm("openrouter:some-model"))
+    assert is_used_up(error) and not is_busy(error)

@@ -61,6 +61,7 @@ def run(
     If the owner's main model is too slow, busy or used up, the backup goes on from the step that failed, within the same limit.
     `use_backup` starts on the owner's backup model at once, for when the main model is known to be used up.
     Setting `stop` ends the run before its next model call, with retry.Stopped.
+    An error of the backup, after it took over, says why in `left_main_because`.
     """
     if bool(spec) != bool(api_key):
         raise ValueError("Give both a model and its key, or neither.")
@@ -87,6 +88,7 @@ def run(
         if on_update:
             on_update(node, update)
 
+    left_because = ""
     first: tuple[str, dict[str, str]] | None = None  # the model that did the first steps, if another one took over
     for i, name in enumerate(specs):
         # The backup plays every role: it steps in when we do not know which of the others still work.
@@ -100,8 +102,11 @@ def run(
             return RunResult(state, *first, finished_by=name) if first else RunResult(state, name, own)
         except Exception as exc:
             why = "too slow" if is_too_slow(exc) else "busy" if is_busy(exc) else "used up for today" if is_used_up(exc) else ""
+            if left_because:
+                exc.left_main_because = left_because  # so that the caller knows whose error this is
             if not why or stop.is_set() or i + 1 == len(specs):
                 raise
+            left_because = why
             first = (name, own) if done else None
             print(f"{name} is {why}; using the backup model {specs[i + 1]}.", file=sys.stderr)
     raise AssertionError("unreachable")

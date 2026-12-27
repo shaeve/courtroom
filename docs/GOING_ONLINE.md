@@ -58,7 +58,7 @@ Open the debate's address on your phone. Then restart the site once in Railway a
 - **$5 of use a month.** Memory costs $10 per GB a month there, and the site used at most 234 MB when measured, so about $2.50 if it never slept, plus a little for the processor. If the $5 run out, the site stops until the next month.
 - **About 2 full debates a day** for everybody together: OpenRouter allows 50 free calls a day, and a debate needs 34 available but uses about 14. The day starts at 5:30 am in India. Your own computer uses the same allowance.
 - **Then Gemini takes over by itself**, until Google's own free limit for your key is reached. Google AI Studio shows that limit. The site does not count these calls, so keep billing off: with billing on, strangers' debates would cost you money. Google may use what visitors type to improve its products, and the site says so.
-- **Buying $10 of OpenRouter credit once** raises this to a thousand calls a day. Then also add `DAILY_CALL_LIMIT` with the value `1000` under **Variables** in Railway. Without it, the site stops at 50. Tavily's 1,000 free searches a month run out next, after roughly 70 to 100 debates.
+- **Buying $10 of OpenRouter credit once** raises this to a thousand calls a day. Then also add `DAILY_CALL_LIMIT` with the value `1000` under **Variables** in Railway. Never set it higher than your real allowance. Without it, the site stops at 50. Tavily's 1,000 free searches a month run out next, after roughly 70 to 100 debates.
 - **Anyone with the address can start debates.** There is no code and no limit per person, so one visitor can use up a day's free debates. Visitors with their own AI key do not use your free calls, but they do use your Tavily searches.
 - **Debates are deleted after 30 days.**
 
@@ -66,7 +66,7 @@ Open the debate's address on your phone. Then restart the site once in Railway a
 
 | What you see | What to do |
 |---|---|
-| "Free debates used up" | Wait until 5:30 am in India, or use your own AI key in Settings |
+| "Free trials used up" | Wait until 5:30 am in India, or use your own AI key in Settings |
 | "The site's storage isn't answering" | Open Neon. The free month may be used up, the password may have changed, or `DATABASE_URL` in Railway is not the right address |
 | A debate is "interrupted" | Railway restarted the site. Start it again |
 | The site has stopped | The trial is over (choose the Free plan and deploy again), or the month's $5 are used up |

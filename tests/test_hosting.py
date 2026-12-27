@@ -68,3 +68,22 @@ def test_the_image_holds_the_site_and_no_secret():
     assert copied == [["requirements.lock"], ["debate"], ["web"]]  # never the whole folder: it can hold .env and saved trials
     fixed = dict(line.removeprefix("ENV ").split("=", 1) for line in lines if line.startswith("ENV "))
     assert fixed == {"SITE_HOSTED": "1", "HOST": "0.0.0.0", "PYTHONUNBUFFERED": "1", "DEBATE_BACKUP_MODEL": "google_genai:gemini-3.5-flash-lite"}
+
+
+def test_a_new_major_version_of_a_package_is_not_taken_by_itself():
+    for name, line in _names("requirements.txt").items():
+        assert re.search(r">=[\d.]+,<\d", line), name
+
+
+def test_every_imported_package_is_named():
+    """A package that only comes along with another one can disappear."""
+    files = [p for folder in ("debate", "web", "scripts") for p in (ROOT / folder).glob("*.py")]
+    imported = {n for p in files for n in re.findall(r"^\s*(?:import|from) (httpx|httpcore|uvicorn|sqlalchemy|fastapi|ddgs)\b", p.read_text(encoding="utf-8"), re.M)}
+    assert imported <= set(_names("requirements.txt"))
+
+
+def test_the_readme_install_is_tried_on_the_oldest_and_newest_python():
+    job = yaml.safe_load((ROOT / ".github/workflows/tests.yml").read_text(encoding="utf-8"))["jobs"]["install"]
+    assert job["strategy"]["matrix"]["python"] == ["3.12", "3.14"]
+    commands = " ".join(step.get("run", "") for step in job["steps"])
+    assert "pip install -r requirements.txt" in commands and "pytest" in commands

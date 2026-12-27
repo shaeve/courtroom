@@ -196,7 +196,7 @@ In single-side modes (`pros` / `cons`) both research limits are **doubled** and 
 
 ## 2.3 Tech stack
 
-Python 3.12 or 3.13; LangGraph 1.3; LangChain 1.7 / langchain-core 1.9; LangChain clients for OpenRouter, Groq, Gemini, Claude and ChatGPT (chosen with `DEBATE_MODEL`); Pydantic 2.14; Tavily (search, optional free key) with `ddgs` (DuckDuckGo) as the backup; `httpx` (HTTP); Firecrawl API (optional, deep page reading); `python-dotenv`; `pytest`; optional `langgraph-cli[inmem]` for the local server. Exact tested versions are in `TEST_REPORT.md`; `requirements.txt` pins only minimums (`>=`).
+Python 3.12 to 3.14; LangGraph 1.3; LangChain 1.7 / langchain-core 1.9; LangChain clients for OpenRouter, Groq, Gemini, Claude and ChatGPT (chosen with `DEBATE_MODEL`); Pydantic 2.14; Tavily (search, optional free key) with `ddgs` (DuckDuckGo) as the backup; `httpx` (HTTP); Firecrawl API (optional, deep page reading); `python-dotenv`; `pytest`; optional `langgraph-cli[inmem]` for the local server. Exact tested versions are in `TEST_REPORT.md`; `requirements.txt` pins only minimums (`>=`).
 
 ## 2.4 File map
 
@@ -421,7 +421,7 @@ Reads a page's text. Flow:
 
 1. `validate_public_url(url)`: reject malformed URLs and impossible ports (such as `:99999`), non-http(s), unresolvable hosts, and any host where **any** resolved IP is not globally routable (`ipaddress.ip_address(ip).is_global` is False for private, loopback and link-local addresses).
 2. If `FIRECRAWL_API_KEY` is set, Firecrawl reads the page. (Never run live.)
-3. Otherwise, or if that fails, `httpx` reads it with **manual redirect handling** (up to 3 hops, each checked again), stops after about 2 MB, and turns the HTML into text without scripts, menus and forms. The connection itself goes through `_CheckedBackend`, which looks the host up once, checks every address, and connects to exactly the address it checked. That closes the DNS-rebinding gap an earlier version had.
+3. Otherwise, or if that fails, `httpx` reads it with **manual redirect handling** (up to 3 hops, each checked again), stops after 2 MB (also counted after unpacking) or 30 seconds, and turns the HTML into text without scripts, menus and forms. The connection itself goes through `_CheckedBackend`, which looks the host up once, checks every address, and connects to exactly the address it checked. That closes the DNS-rebinding gap an earlier version had.
 4. If the site refuses our reader, or the address is a file such as a PDF, Tavily reads it. Pages that need a login (401) or payment (402) are left alone, and so are addresses we blocked.
 5. Output is clipped to **8000 characters** (`MAX_PAGE_CHARS`) and wrapped in untrusted markers. A failed, blocked or empty fetch is recorded as `ok: false` and proves no URL.
 
@@ -726,7 +726,7 @@ Consequences you should know:
 | Threat | Mitigation in this project | Residual risk |
 |---|---|---|
 | **Prompt injection** from web pages | Content wrapped in "UNTRUSTED" markers that a page cannot fake; prompts say never follow instructions found in pages; tools return data only (no tool can send email or modify files) | Partial. A cleverly written page can still bias the model. Small tool surface limits the damage |
-| **SSRF** via `fetch_page` | Scheme check; DNS resolve and require every IP to be `is_global`; manual redirect following with re-validation (max 3); response size cap | The connection uses the exact address that was checked, so DNS rebinding is blocked. With Firecrawl or Tavily, the request is made from their servers, so our check is only a pre-filter |
+| **SSRF** via `fetch_page` | Scheme check; DNS resolve and require every IP to be `is_global`; manual redirect following with re-validation (max 3); limits on size (before and after unpacking) and time | The connection uses the exact address that was checked, so DNS rebinding is blocked. With Firecrawl or Tavily, the request is made from their servers, so our check is only a pre-filter |
 | **Arbitrary code execution** via calculator | AST walker, no `eval`, whitelist of operators | Very low |
 | **Hanging the run** via huge calculations | Exponent cap and result-size cap, checked before computing | Very low |
 | **Hallucinated sources** | `verify_sources` counts only pages really opened; search-only links are labelled | A real page may not support the claim; rebuttal URLs are unchecked |
@@ -955,17 +955,17 @@ The first test run had 22 pass and 1 fail: the full-debate test expected 6 rulin
 13. **Only a tiny accuracy test.** Ten claims with published answers on one model: 8 right, 2 unsure, 0 wrong, against 6 right and 3 wrong without research. Too few for a percentage.
 14. **Two-sided framing can oversimplify** topics with more than two positions. The verdict is a structured summary of the evidence found, not ground truth.
 15. **English-only prompts**; **tiny quirk:** `--rounds 0` falls back to the default because of `max_rounds or get_max_rounds()`.
-16. **Hosting is only tested locally with a fake model.** There is no login or spending limit, so it must not be exposed publicly as it is.
+16. **The LangGraph server is only tested locally with a fake model.** It has no login or spending limit, so it must not be exposed publicly as it is. (The website is separate, and online.)
 
 ## 6.4 Future improvements (good answer to "what would you do next?")
 
 1. **Evaluation harness:** run on a labelled fact-check dataset (claims with true/false labels), report accuracy, calibration of `confidence`, and agreement between judge and tally.
 2. **Judge hardening:** a different model as judge, or a panel of judges with majority voting; numbered point IDs instead of title matching. (Coverage checking and a retry are already done.)
-3. **Citation grounding:** require each point to include a short quote and programmatically check the quote appears in the fetched page text.
-4. **Source-quality scoring:** domain reputation tiers (government, peer-reviewed, major news, fact-checkers vs blogs); fact-check APIs.
-5. **Durable state:** SQLite/Postgres checkpointer so long runs can resume; run history.
-6. **Reliability:** page caching, and saving a run so it can continue after a failure.
-7. **Put the website online:** it runs locally (see 4.14) and is ready for a free host; see `docs/GOING_ONLINE.md`.
+3. **Stricter citation checks:** passages are already checked word for word (`support.py`). Next: check the links in rebuttals too, and have a second model judge whether a passage fits.
+4. **Source-quality scoring:** domain reputation tiers (government, peer-reviewed, major news, fact-checkers vs blogs).
+5. **Durable state:** a Postgres checkpointer, so that a trial can go on after the host restarts. (Finished trials are already saved.)
+6. **Reliability:** page caching.
+7. **Fairness on the website:** a limit for each visitor. It is online (see `docs/GOING_ONLINE.md`) and has only a daily limit for everyone.
 8. **Observability:** deliberate use of LangSmith or OpenTelemetry tracing of every node and tool call, token and cost accounting.
 9. **Agent evolution:** let each side revise its point list after rebuttals; add a "cross-examination" round; let the moderator spawn extra research on the unresolved point.
 10. **Async execution** for faster parallel searches; additional tools (Wikipedia, news APIs, arXiv, Google Fact Check API).

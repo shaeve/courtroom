@@ -51,3 +51,14 @@ def test_html_to_text_strips_scripts_and_nav():
     text = html_to_text(html)
     assert "Title" in text and "Body text." in text
     assert "evil" not in text and "MENU" not in text
+
+
+@pytest.mark.parametrize("expression, shown", [
+    ("8123456789 - 1", "= 8123456788"), ("1/3", "= 0.333333333333"), ("0.1 + 0.2", "= 0.3"), ("1234567.89 * 2", "= 2469135.78")])
+def test_calculator_does_not_round_away_digits(expression, shown):
+    assert calculator.invoke({"expression": expression}).endswith(shown)
+
+
+@pytest.mark.parametrize("expression", ["(-8)**0.5", "1e308 * 10"])
+def test_calculator_refuses_results_that_are_no_ordinary_number(expression):
+    assert calculator.invoke({"expression": expression}).startswith("Error")
