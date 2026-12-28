@@ -3,7 +3,7 @@
 **Code:** <https://github.com/shaeve/courtroom>
 **Live site:** <https://courtroom-production.up.railway.app> (section 16).
 
-*Written 26 December 2026 and updated on 27 December 2026. The project was called DebateGraph in its first version.*
+*Written 26 December 2026 and updated on 28 December 2026. The project was called DebateGraph in its first version.*
 
 This is the full report on the project: the problem, the ideas behind it, how every part works, why it was built this way, what went wrong, what was measured, and the questions you are likely to be asked. After reading only this file, you should be able to explain any part of it.
 
@@ -257,14 +257,16 @@ The names are the real step names in `debate/graph.py`. **[Code]**
 | Ten claims with published answers, on Gemini | 8 right, 2 unsure, 0 wrong | [Ran] |
 | Same model and claims, no research | 6 right, 1 unsure, 3 wrong | [Ran] |
 | Points with a supporting page, first test | 43 of 85 (51%) | [Ran] |
-| Same, after the source change of 27 December, claims 1 to 5 only | 21 of 32 (66%). Before, these five had 19 of 39 (49%) | [Ran] |
-| Automatic tests | 720 pass, or 790 with Postgres | [Ran] |
+| Same ten claims, with the source change of 27 December | 51 of 78 (65%). Ratings: 9 right, 1 unsure, 0 wrong | [Ran] |
+| Links added by that change that are weak | 2 of 13. The limit was 1 in 10, so half of the change was taken out | [Ran] |
+| Supported points without the part that was taken out | 45 of 78 (58%), worked out from the same run | [Ran] |
+| Automatic tests | 717 pass, or 787 with Postgres | [Ran] |
 | Most AI calls in a quick trial | 28, plus 6 spare for retries | [Code] |
 
 **How to read this:**
 - Ten claims is a small test. The 95% range for "8 of 10" is about 49% to 94%.
 - The tests show that the program works as written. They don't show that its verdicts are true.
-- The second source test is only half done.
+- The second source test missed one target: too many of the added links were weak. So the check of uncited pages was removed on 28 December. The 65% was measured with it, and doesn't describe the current version.
 
 ### 1.4 The 30-second version
 
@@ -285,7 +287,7 @@ The names are the real step names in `debate/graph.py`. **[Code]**
 **Test yourself**
 1. Which parts of the source check are done by AI, and which by code?
 2. Why must you mention that seven trials used the published answer's own page?
-3. What do the 720 tests prove, and what don't they prove?
+3. What do the 717 tests prove, and what don't they prove?
 
 ## 2. Problem statement
 
@@ -515,7 +517,7 @@ Then the program tries to open up to four "search only" pages for each side, in 
 
 #### C. Does the page support the point? (`check_links`, `find_passage`, `apply_checks`)
 
-1. The moderator model gets the points and up to eight pages.
+1. The moderator model gets the points and up to eight of the pages they cite.
 2. It copies a passage of 5 to 40 words and calls it *direct*, *related* or *none*.
 3. Code looks for the same words in the same order on the page.
 4. Code shows the whole sentence, because half a sentence can say the opposite.
@@ -536,7 +538,7 @@ Example run on 27 December. The page says: "It is not true that drinking coffee 
 | The check itself failed | Kept as "Page read, not checked" |
 
 - **Strength:** a made-up quote can't pass.
-- **Weakness:** an AI still decides whether the passage *fits*. Of the first six links added by the change of 27 December, one was weak.
+- **Weakness:** an AI still decides whether the passage *fits*. Of the 13 links added by the change of 27 December, two were weak. At first the check also looked at pages a point did not cite. That part was removed on 28 December, because the limit for weak links was set before the test.
 - **Alternatives:** fuzzy matching allows small differences, but then "is" and "is not" look almost the same. An NLI model (natural language inference, trained to tell whether one text supports another) would be a second model to host.
 
 #### D. Quotes from pasted text (`own_quotes`)
@@ -637,7 +639,7 @@ There is no train, validation and test split, because there is no training. **Le
 | The system finds the published answer | **Not prevented.** It used the answer's own page for 7 of 10 claims |
 | The model saw the claim during its training | Can't be ruled out. Without research it got 6 of 10 |
 
-**Be careful here:** claims 1 to 5 have now been used again to judge the source change. If I keep improving the system on the same ten claims, they stop being a fair test. A new set of claims would be needed.
+**Be careful here:** all ten claims have now been used again to judge the source change. If I keep improving the system on the same ten claims, they stop being a fair test. A new set of claims would be needed.
 
 **Test yourself**
 1. Why is "always say false" a useful baseline?
@@ -1264,7 +1266,7 @@ Code and judge agree. **Final answer: false, 95% confidence.**
 
 | Question | Measured? |
 |---|---|
-| Does the program do what the code promises? | Yes, 720 tests |
+| Does the program do what the code promises? | Yes, 717 tests |
 | Is the verdict right on claims with a known answer? | A little: ten claims, one model |
 | Does research help? | A little: the same ten claims without research |
 | Do the links support their points? | A little: small samples |
@@ -1359,11 +1361,12 @@ Total 1.54 / 10 = **0.154**. Zero is perfect. Always saying 50% would give 0.25.
 | Test | Result |
 |---|---|
 | Points with a supporting page, first test | 43 of 85 (51%) **[Ran]** |
-| Claims 1 to 5, before the source change | 19 of 39 (49%) **[Ran]** |
-| Claims 1 to 5, after the source change | 21 of 32 (66%) **[Ran]** |
+| Same ten claims, with the source change | 51 of 78 (65%) **[Ran]** |
+| The same run, without the part that was removed later | 45 of 78 (58%) **[Ran]** |
+| Weak links among those the change added | 2 of 13 **[Ran]** |
 | Kept links that clearly fit, in four earlier trials | 10 of 11 **[Notes]** |
 
-- **Careful:** the number of supported points rose only from 19 to 21. The percentage rose mostly because there were fewer points.
+- **Careful:** the number of supported points rose from 43 to 51, but the number of points also fell from 85 to 78. Both raise the percentage.
 - An AI assistant judged whether the links fit, not a person.
 - At least two of the 45 links kept in the first test don't clearly support their point. **[Notes]**
 
@@ -1673,7 +1676,7 @@ On five rumours, Tavily found 1 to 5 fact-checking sites for each. DuckDuckGo fo
 | 27 Dec, daytime | Longer texts, quotes, backup mid-trial, three trials at once |
 | 27 Dec, evening | Two code reviews fixed, more points with a source |
 
-**Something to be ready for:** this history covers three days, from 25 to 27 December. The public GitHub history starts on 26 December and has 13 commits, because it is a clean copy. An interviewer may ask how so much was built so fast. Tell the truth about how you worked and which tools helped you, and make sure you can explain every part yourself.
+**Something to be ready for:** this history covers four days, from 25 to 28 December. The public GitHub history starts on 26 December and has 16 commits, because it is a clean copy. An interviewer may ask how so much was built so fast. Tell the truth about how you worked and which tools helped you, and make sure you can explain every part yourself.
 
 ### 13.2 Before and after
 
@@ -1686,7 +1689,7 @@ On five rumours, Tavily found 1 to 5 fact-checking sites for each. DuckDuckGo fo
 | Cost limit | Tools only | Also AI calls for each trial and each day |
 | Busy model | Trial failed | Wait, retry, backup model |
 | Ways to use it | Command line | Website, command line, LangGraph server |
-| Tests | 23 | 720 |
+| Tests | 23 | 717 |
 | Accuracy | Not measured | 8 of 10 on Gemini, small test |
 
 ### 13.3 Number of tests
@@ -1703,13 +1706,14 @@ On five rumours, Tavily found 1 to 5 fact-checking sites for each. DuckDuckGo fo
 | 27 Dec, after the first review | 634 |
 | 27 Dec, after the second review | 698 |
 | 27 Dec, after more points with a source | 720 |
+| 28 Dec, after the check of uncited pages was removed | 717 |
 
 More tests don't mean better verdicts. They mean that more behaviour is checked after each change.
 
 **Test yourself**
 1. What changed in the meaning of "verified"?
 2. Which improvement has a measured result, and how strong is that result?
-3. Someone asks, "Was this built in three days?" What is your honest answer?
+3. Someone asks, "Was this built in four days?" What is your honest answer?
 
 ## 14. Testing
 
@@ -1725,11 +1729,11 @@ A stand-in like this is called a **test double**, or a fake.
 
 ### 14.2 What is tested **[Ran]**
 
-There are 459 test functions in 29 files. Many run with several inputs, which makes 720 tests.
+There are 456 test functions in 29 files. Many run with several inputs, which makes 717 tests.
 
 | Area | Tests |
 |---|---|
-| Pages and quotes that support points | 98 |
+| Pages and quotes that support points | 95 |
 | Web API and long topics | 71 |
 | Choice of AI service and key | 63 |
 | Search and page reading | 60 |
@@ -1747,9 +1751,9 @@ There are 459 test functions in 29 files. Many run with several inputs, which ma
 | LangGraph server | 16 |
 | Full flow, one-sided modes, review and others | 14 |
 | Form answers and model check | 10 |
-| **Total** | **720** |
+| **Total** | **717** |
 
-With a real Postgres database, the storage tests run a second time. That makes 790.
+With a real Postgres database, the storage tests run a second time. That makes 787.
 
 ### 14.3 Three tests to describe in an interview
 
@@ -1763,7 +1767,7 @@ This is **CI** (continuous integration): checks that run by themselves after eve
 
 | Job | What it checks |
 |---|---|
-| `tests` | All 790 tests, with Postgres |
+| `tests` | All 787 tests, with Postgres |
 | `install (3.12)` and `install (3.14)` | The README's install steps work on two Python versions |
 | `image` | The Docker image builds, starts with 512 MB of memory and answers |
 
@@ -1791,7 +1795,7 @@ It needs no key and no internet. It takes about two to three minutes on this lap
 
 **Test yourself**
 1. Why replace the model but not the graph?
-2. What is the difference between 720 and 790?
+2. What is the difference between 717 and 787?
 3. Name two things the tests don't cover, and how you would add them.
 
 ---
@@ -2407,7 +2411,7 @@ The questions are grouped by topic, so you can prepare the groups that fit your 
 
 ### Engineering in general
 
-**48. How do you test without a real model?** A pretend model gives fixed answers inside the real graph. There are 720 tests, and they need no key.
+**48. How do you test without a real model?** A pretend model gives fixed answers inside the real graph. There are 717 tests, and they need no key.
 
 **49. What do the tests not show?** Whether verdicts are true, or how the site behaves with many users.
 
@@ -2467,7 +2471,7 @@ The questions are grouped by topic, so you can prepare the groups that fit your 
 
 **73. What kinds of tests are there?** Small tests for single functions, tests of the whole graph with a pretend model, and tests of the real client libraries against a pretend server.
 
-**74. What is a parametrised test?** One test that runs with several inputs. That is why 459 test functions make 720 tests.
+**74. What is a parametrised test?** One test that runs with several inputs. That is why 456 test functions make 717 tests.
 
 **75. How do you fix a bug?** First I look for a test that fails because of the bug. Then I fix the code until it passes, and run all other tests.
 
@@ -2483,7 +2487,7 @@ The questions are grouped by topic, so you can prepare the groups that fit your 
 
 **80. Which numbers would you put on a dashboard?** Finished and failed trials, time for each step, AI calls for each trial, and the share of points with a supporting page.
 
-**81. Your supported points rose from 49% to 66%. Is that a success?** Not proven. The count rose only from 19 to 21, while the number of points fell from 39 to 32. The test is half done.
+**81. Your supported points rose from 51% to 65%. Is that a success?** Only partly. The count rose from 43 to 51, while the number of points fell from 85 to 78. But 2 of the 13 added links were weak, and my limit was 1 in 10. So I took out the part that checked uncited pages. Without its links it is 45 of 78 (58%).
 
 ### Teamwork and product
 
@@ -2527,7 +2531,7 @@ The questions are grouped by topic, so you can prepare the groups that fit your 
 
 **98. "Two of your ten trials used no tools."** "True. Code had already given them a fact-check. I would repeat the test with that step switched off."
 
-**99. "You built this in three days?"** Give an honest answer about how you worked and which tools helped you. Then offer to explain any file. Choose two files beforehand that you can explain line by line.
+**99. "You built this in four days?"** Give an honest answer about how you worked and which tools helped you. Then offer to explain any file. Choose two files beforehand that you can explain line by line.
 
 ---
 
@@ -2567,13 +2571,13 @@ Both entries are for any role. The numbers come from the code, the tests and the
 > - Built a FastAPI and PostgreSQL service that runs 3 trials at once with a queue of 10, and prevents race conditions in the daily call limit with one atomic SQL update.
 > - Added retries, timeouts, a shared rate limiter and checkpoint-based failover, so a backup model continues a trial from the failed step.
 > - Secured page fetching against SSRF and DNS rebinding, capped downloads at 2 MB and 30 seconds, and set a strict Content Security Policy.
-> - Wrote 720 automated tests that need no API key (790 runs with PostgreSQL) and deployed with Docker on Railway, behind a 4-job GitHub Actions pipeline.
+> - Wrote 717 automated tests that need no API key (787 runs with PostgreSQL) and deployed with Docker on Railway, behind a 4-job GitHub Actions pipeline.
 
 #### Short version
 
 > **Courtroom: Multi-Agent Fact-Checking System** | *Python, LangGraph, FastAPI, PostgreSQL, Docker*
 >
-> - Built and deployed a LangGraph system in which 2 tool-calling LLM agents debate a claim with live web evidence and an LLM judge rules on every point, with word-for-word citation checks; it got 8 of 10 test claims right and 0 wrong (same model without research: 6 right, 3 wrong), backed by 720 automated tests.
+> - Built and deployed a LangGraph system in which 2 tool-calling LLM agents debate a claim with live web evidence and an LLM judge rules on every point, with word-for-word citation checks; it got 8 of 10 test claims right and 0 wrong (same model without research: 6 right, 3 wrong), backed by 717 automated tests.
 
 **How to use them**
 - The detailed version has eight bullets. For a one-page resume, keep the three or four that fit the job best.
@@ -2598,7 +2602,7 @@ Both entries are for any role. The numbers come from the code, the tests and the
 >
 > The web service runs three trials at once and keeps up to ten more in line. It stays inside a daily limit of AI calls, tries again when a model is busy, and lets a backup model continue from the failed step. Visitors can use their own API key, which is never saved in the database. Trials are stored for 30 days in PostgreSQL.
 >
-> It has 720 automatic tests that need no API key, and 790 run with a real PostgreSQL database. On a small test of ten claims with published answers, it got 8 right, 2 unsure and 0 wrong. The same model without research got 6 right, 1 unsure and 3 wrong.
+> It has 717 automatic tests that need no API key, and 787 run with a real PostgreSQL database. On a small test of ten claims with published answers, it got 8 right, 2 unsure and 0 wrong. The same model without research got 6 right, 1 unsure and 3 wrong.
 
 ### 22.4 Every feature
 
@@ -2658,7 +2662,7 @@ Both entries are for any role. The numbers come from the code, the tests and the
 | 6 right, 1 unsure, 3 wrong of 10 | Same model without research | The difference is not proven (p = 0.5) |
 | 10 of 11 | Kept links that clearly fitted their point, in four trials | Judged by an AI assistant, before the source change of 27 December |
 | 43 of 85 | Points with a supporting page in the ten-claim test | The rest are marked as unsupported |
-| 720 and 790 | Tests without and with PostgreSQL | They don't measure whether verdicts are true |
+| 717 and 787 | Tests without and with PostgreSQL | They don't measure whether verdicts are true |
 | 9 to 19 | AI calls for each trial in the test, 16 on average | A quick trial can use 34 at most |
 | 28 to 103 seconds | Time for each trial in the test, 70 on average | On Gemini. The default model is slower |
 | 3 and 10 | Trials at once, and places in line | Set by hand, no load test |
@@ -2694,7 +2698,7 @@ Every line is about this project. Take three or four.
 
 **DevOps and testing**
 - Put the site online with Docker, Railway and Neon, with GitHub Actions running the tests and starting the image before each release.
-- Wrote 720 tests that run without API keys or internet, using a pretend chat model inside the real workflow.
+- Wrote 717 tests that run without API keys or internet, using a pretend chat model inside the real workflow.
 
 ### 22.9 Explain the difficult words
 
@@ -2728,7 +2732,7 @@ This is how one entry can look:
 > - Built a multi-agent system in LangGraph where two tool-using LLM agents research opposite sides of a claim in parallel, answer each other, and an LLM judge rules on every point.
 > - Built a source check that accepts a link as support only if the page was opened and the quoted passage is on it word for word.
 > - Tested on 10 claims with published answers: 8 right, 2 unsure, 0 wrong, against 6 right and 3 wrong for the same model without research.
-> - Put it online with Docker and Railway, with 720 automatic tests that run before each release.
+> - Put it online with Docker and Railway, with 717 automatic tests that run before each release.
 
 ### 22.11 GitHub About text
 
@@ -2905,8 +2909,8 @@ All links opened on 27 December 2026. **[Ran]**
 
 ### Section 13
 1. Before, the model only had to ask for the page. Now it must open and hold a passage.
-2. Research: 6 to 8 right of 10, but p = 0.5. The source change is only half measured.
-3. The history covers three days. Say so, and explain honestly how you worked.
+2. Research: 6 to 8 right of 10, but p = 0.5. The source change missed its limit for weak links, so half of it was removed.
+3. The history covers four days. Say so, and explain honestly how you worked.
 
 ### Section 14
 1. The model's answers change. The graph is my program, so the real one must be tested.
@@ -2949,7 +2953,7 @@ All links opened on 27 December 2026. **[Ran]**
 
 - The accuracy of the default model, Nemotron.
 - Whether two sides and a judge do better than one agent that can search.
-- Test claims 6 to 10 for the source change of 27 December.
+- The ten claims on the version without the check of uncited pages. Its 58% is worked out, not run.
 - How the site behaves with many visitors.
 - How much of the code the tests cover.
 - Going back to an older version at the host.

@@ -1,0 +1,114 @@
+{
+ "id": 10,
+ "claim": "Nature's Own bread works like a sponge because of harmful additives",
+ "without_research": "false",
+ "failures": [],
+ "model": "google_genai:gemini-3.5-flash-lite",
+ "calls": 16,
+ "seconds": 74,
+ "kind": "claim",
+ "rating": "mostly false",
+ "winner": "con",
+ "confidence": 0.95,
+ "summary": "The proposition claims that Nature's Own bread works like a sponge because of harmful additives. While specialized keto-friendly varieties do exhibit unusual physical resilience to moisture, independent fact-checking confirms that the specific toxic additive blamed in viral claims (azodicarbonamide) was removed in 2013 and is not present. Furthermore, standard loaves do not exhibit this behavior, and the physical texture stems from macronutrient engineering rather than harmful chemical agents.",
+ "own_page_used": true,
+ "fact_checks_read": [
+  "https://www.snopes.com/fact-check/natures-own-bread-sponge",
+  "https://politifact.com/article/2026/feb/11/florida-maha-bread-testing-glyphosate"
+ ],
+ "points": {
+  "total": 10,
+  "supported": 6
+ },
+ "links": [
+  {
+   "side": "pro",
+   "point": "Observable Sponge-Like Physical Mechanics in Viral Tests",
+   "url": "https://www.snopes.com/fact-check/natures-own-bread-sponge",
+   "fit": "direct",
+   "passage": "What's True Nature's Own Protein + Wheat bread seemed to have enough resilience to water to be used as a sponge.",
+   "origin": "cited"
+  },
+  {
+   "side": "pro",
+   "point": "Heavy Concentration of Processed Structural Isolates",
+   "url": "https://www.snopes.com/fact-check/natures-own-bread-sponge",
+   "fit": "direct",
+   "passage": "A spokesperson for Nature's Own told Snopes via email that the brand's loaves contain \"no artificial preservatives, colors, or flavors, and no high-fructose corn syrup.\" Nature's Own Protein + Wheat's ingredients were listed as follows: Water, wheat protein isolate, wheat flour, pea protein, wheat starch, yeast, expeller pressed canola oil, 2% or less: oat fiber, vinegar, cultured wheat, sugar, salt, enzymes, malted barley flour.",
+   "origin": "cited"
+  },
+  {
+   "side": "pro",
+   "point": "Role of Wheat Protein Isolate in Elasticity",
+   "url": "https://www.snopes.com/fact-check/natures-own-bread-sponge",
+   "fit": "related",
+   "passage": "We were unable to independently identify a particular ingredient or process that was making bread spongy.",
+   "origin": "cited"
+  },
+  {
+   "side": "pro",
+   "point": "Historical Use and Regulatory Scrutiny of Additives",
+   "url": "https://www.snopes.com/fact-check/natures-own-bread-sponge",
+   "fit": "direct",
+   "passage": "The company removed azodicarbonamide from its bread in 2013, meaning the additive did not contribute to the sponginess of the Protein + Wheat bread.",
+   "origin": "cited"
+  },
+  {
+   "side": "pro",
+   "point": "Cumulative Additive and Ultra-Processed Exposure",
+   "url": "https://politifact.com/article/2026/feb/11/florida-maha-bread-testing-glyphosate",
+   "fit": "related",
+   "passage": "Brian Wright, the department’s communications director, said the department’s tests “are not scare tactics, they are about transparency and the cumulative risk of exposure.” Healthy Florida First says the department conducts its food tests using independent, third-party labs.",
+   "origin": "cited"
+  },
+  {
+   "side": "con",
+   "point": "Azodicarbonamide was removed from all products in 2013",
+   "url": "https://www.prnewswire.com/news-releases/natures-own-bakery-foods-do-not-contain-azodicarbonamide-247845081.html",
+   "fit": "direct",
+   "passage": "We removed this additive from all Nature's Own bakery foods in 2013, and it is no longer used in any Nature's Own products.",
+   "origin": "cited"
+  },
+  {
+   "side": "con",
+   "point": "Azodicarbonamide was removed from all products in 2013",
+   "url": "https://www.snopes.com/fact-check/natures-own-bread-sponge",
+   "fit": "direct",
+   "passage": "Additionally, Nature's Own removed azodicarbonamide from its loaves in 2013, the company told us, and we were unable to find any bread that contained it for our testing.",
+   "origin": "cited"
+  },
+  {
+   "side": "con",
+   "point": "Viral videos selectively misrepresent specialized bread varieties",
+   "url": "https://www.snopes.com/fact-check/natures-own-bread-sponge",
+   "fit": "direct",
+   "passage": "Most videos sharing the claim referred back to one TikTok video , which we found was specifically testing Nature's Own's Protein + Wheat keto-friendly bread.",
+   "origin": "cited"
+  },
+  {
+   "side": "con",
+   "point": "Physical texture comes from gluten structure, not additives",
+   "url": "https://www.snopes.com/fact-check/natures-own-bread-sponge",
+   "fit": "related",
+   "passage": "What's Undetermined Although our testing and research revealed some trends, there was no way to verify what specifically caused the bread to resist water.",
+   "origin": "cited"
+  },
+  {
+   "side": "con",
+   "point": "Viral clips originated from app marketing campaigns",
+   "url": "https://www.snopes.com/fact-check/natures-own-bread-sponge",
+   "fit": "direct",
+   "passage": "Clips like that led over 500,000 Americans to turn to an app called Exposr which shows what's inside any food with a 3-second scan.",
+   "origin": "cited"
+  },
+  {
+   "side": "con",
+   "point": "Regulatory compliance ensures safety of permitted ingredients",
+   "url": "https://politifact.com/article/2026/feb/11/florida-maha-bread-testing-glyphosate",
+   "fit": "related",
+   "passage": "Trace amounts of glyphosate, a weed-killing chemical, are found in many foods at a fraction of safety limits set by the U.S. Environmental Protection Agency.",
+   "origin": "cited"
+  }
+ ],
+ "report": "# Trial report\n\n**Input:** Nature's Own bread works like a sponge because of harmful additives\n\n**Type:** claim &nbsp;|&nbsp; **Proposition:** Nature's Own bread works like a sponge because of harmful additives.\n\n## Verdict: CON wins - The claim is FALSE or misleading (confidence 95%)\n\n\n**Claim rating:** MOSTLY FALSE\n\nThe proposition claims that Nature's Own bread works like a sponge because of harmful additives. While specialized keto-friendly varieties do exhibit unusual physical resilience to moisture, independent fact-checking confirms that the specific toxic additive blamed in viral claims (azodicarbonamide) was removed in 2013 and is not present. Furthermore, standard loaves do not exhibit this behavior, and the physical texture stems from macronutrient engineering rather than harmful chemical agents.\n\n### Majority count\n\n| | Points standing | Weighted score |\n|---|---|---|\n| PRO | 3 / 5 | 24.5 |\n| CON | 5 / 5 | 40.0 |\n\nPoints without a ruling: 0\n\n## Pros - The claim is TRUE\n\n| # | Point | Detail | Evidence | Strength | Sources |\n|---|---|---|---|---|---|\n| 1 | **Observable Sponge-Like Physical Mechanics in Viral Tests** | Independent testing and viral videos confirm that Nature's Own Protein + Wheat bread possesses high water resistance. Unlike traditional bread that rapidly loses structure, this formulation withstands scrubbing and moisture retention without falling apart. | Snopes testing confirmed that Nature's Own Protein + Wheat bread exhibits unusual physical resilience to water and soap, allowing it to function mechanically like a household dish sponge. | 9/10 | [1](https://www.snopes.com/fact-check/natures-own-bread-sponge): “What's True Nature's Own Protein + Wheat bread seemed to have enough resilience to water to be used as a sponge.” |\n| 2 | **Heavy Concentration of Processed Structural Isolates** | The ingredient panel for the specialty bread moves away from traditional flour-and-water bases. Instead, it relies heavily on industrial isolates and modified starches. | The ingredient list includes water, wheat protein isolate, wheat flour, pea protein, wheat starch, yeast, expeller pressed canola oil, oat fiber, vinegar, cultured wheat, sugar, salt, enzymes, and malted barley flour. | 8/10 | [1](https://www.snopes.com/fact-check/natures-own-bread-sponge): “A spokesperson for Nature's Own told Snopes via email that the brand's loaves contain \"no artificial preservatives, colors, or flavors, and no high-fructose corn syrup.\" Nature's Own Protein + Wheat's ingredients were listed as follows: Water, wheat protein isolate, wheat flour, pea protein, wheat starch, yeast, expeller pressed canola oil, 2% or less: oat fiber, vinegar, cultured wheat, sugar, salt, enzymes, malted barley flour.” |\n| 3 | **Role of Wheat Protein Isolate in Elasticity** | The formulation is designed to engineer high-protein, low-carb loaves using concentrated plant proteins and wheat starch. These dense networks create a tightly bound gluten and starch matrix that imparts rubbery elasticity and resilience under liquid exposure. | The inclusion of wheat protein isolate and pea protein creates a tightly bound gluten and starch matrix that traps air differently than natural fermentation. | 8/10 | unverified<br>related page: [1](https://www.snopes.com/fact-check/natures-own-bread-sponge) |\n| 4 | **Historical Use and Regulatory Scrutiny of Additives** | Commercial bread manufacturing continues to rely on synthetic dough conditioners, enzymes, and chemical modifiers permitted under FDA standards. Past ingredients like azodicarbonamide faced significant public pressure and regulatory attention. | Nature's Own removed the chemical dough conditioner azodicarbonamide in 2013 following public pressure, while commercial bread manufacturing continues to use permitted synthetic dough conditioners and enzymes. | 7/10 | [1](https://www.snopes.com/fact-check/natures-own-bread-sponge): “The company removed azodicarbonamide from its bread in 2013, meaning the additive did not contribute to the sponginess of the Protein + Wheat bread.” |\n| 5 | **Cumulative Additive and Ultra-Processed Exposure** | Food safety initiatives emphasize that modern mass-market bread is an ultra-processed product containing industrial processing aids. This combination alters the fundamental physical behavior of the food. | Public health advocates tracking ultra-processed food components note that the combination of processing aids, concentrated isolates, and synthetic enzymes bridges the gap between edible grains and synthetic foam structures. | 6/10 | unverified<br>related page: [1](https://politifact.com/article/2026/feb/11/florida-maha-bread-testing-glyphosate) |\n\n## Cons - The claim is FALSE or misleading\n\n| # | Point | Detail | Evidence | Strength | Sources |\n|---|---|---|---|---|---|\n| 1 | **Azodicarbonamide was removed from all products in 2013** | Viral social media claims blame azodicarbonamide for the sponginess of Nature's Own bread. However, official statements and independent verification confirm the company completely removed this additive in 2013, over a decade before the viral videos appeared. | Nature's Own completely removed azodicarbonamide from all its products in 2013. | 10/10 | [1](https://www.prnewswire.com/news-releases/natures-own-bakery-foods-do-not-contain-azodicarbonamide-247845081.html): “We removed this additive from all Nature's Own bakery foods in 2013, and it is no longer used in any Nature's Own products.”<br>[2](https://www.snopes.com/fact-check/natures-own-bread-sponge): “Additionally, Nature's Own removed azodicarbonamide from its loaves in 2013, the company told us, and we were unable to find any bread that contained it for our testing.” |\n| 2 | **Viral videos selectively misrepresent specialized bread varieties** | The videos pushing this sponge claim exclusively use specialized products like Nature's Own Protein + Wheat keto-friendly bread. When standard loaves like Honey Wheat are tested under the same conditions, they fall apart normally and do not act like sponges. | Viral tests exclusively feature specialized loaves like Nature's Own Protein + Wheat keto bread, while standard varieties behave like ordinary bread. | 9/10 | [1](https://www.snopes.com/fact-check/natures-own-bread-sponge): “Most videos sharing the claim referred back to one TikTok video , which we found was specifically testing Nature's Own's Protein + Wheat keto-friendly bread.” |\n| 3 | **Physical texture comes from gluten structure, not additives** | The structural resilience seen in high-protein or keto-friendly breads is a natural result of their macronutrient profile, specifically high vital wheat gluten and protein isolates. Food safety experts note this is due to the recipe's structure, not harmful additives. | Structural resilience is a natural consequence of high vital wheat gluten and protein isolates designed to maintain structure with lower carbohydrates. | 8/10 | unverified<br>related page: [1](https://www.snopes.com/fact-check/natures-own-bread-sponge) |\n| 4 | **Viral clips originated from app marketing campaigns** | Investigations into the viral TikTok and Facebook videos showed they utilized sensationalized narration. The primary goal of these clips was to drive traffic toward third-party scanning and nutrition apps rather than provide valid scientific analysis. | Viral clips were designed with sensationalized narration to drive traffic toward third-party nutrition and scanning apps. | 7/10 | [1](https://www.snopes.com/fact-check/natures-own-bread-sponge): “Clips like that led over 500,000 Americans to turn to an app called Exposr which shows what's inside any food with a 3-second scan.” |\n| 5 | **Regulatory compliance ensures safety of permitted ingredients** | Approved food additives operate strictly within regulatory safety thresholds set by agencies like the FDA. While modern chemistry can detect trace substances in foods, these minute levels do not drive physical texture anomalies or harm. | Substances detected in baked goods operate far below any harm threshold and do not drive physical texture anomalies. | 6/10 | unverified<br>related page: [1](https://politifact.com/article/2026/feb/11/florida-maha-bread-testing-glyphosate) |\n\n## Published fact-checks found\n\n- [Can Nature's Own bread work as a sponge? We put claim to the test / Snopes.com](https://www.snopes.com/fact-check/natures-own-bread-sponge)\n- [Casey DeSantis warns of ‘triple-digit’ levels of weed killer in bread. Should you be worried? – PolitiFact](https://politifact.com/article/2026/feb/11/florida-maha-bread-testing-glyphosate)\n\n## Judge's rulings\n\n| Side | Point | Outcome | Weight | Reason |\n|---|---|---|---|---|\n| PRO | Observable Sponge-Like Physical Mechanics in Viral Tests | stands | 8/10 | Independent testing confirms that Nature's Own Protein + Wheat bread does indeed possess high water resistance and can act mechanically like a sponge. |\n| PRO | Heavy Concentration of Processed Structural Isolates | stands | 7/10 | The ingredient list features various protein isolates and modified starches rather than simple flour and water. |\n| PRO | Role of Wheat Protein Isolate in Elasticity | stands | 7/10 | Dense networks of concentrated plant proteins and wheat starch naturally account for increased elasticity. |\n| PRO | Historical Use and Regulatory Scrutiny of Additives | refuted | 8/10 | The specific chemical additive focused on by the viral claim (azodicarbonamide) was completely removed by the company in 2013. |\n| PRO | Cumulative Additive and Ultra-Processed Exposure | weakened | 5/10 | While modern foods undergo heavy processing, vague assertions of cumulative risk do not link directly to toxicity or the specific sponge mechanism. |\n| CON | Azodicarbonamide was removed from all products in 2013 | stands | 10/10 | Official statements and verification prove that azodicarbonamide has not been used in Nature's Own products for over a decade. |\n| CON | Viral videos selectively misrepresent specialized bread varieties | stands | 9/10 | Evidence confirms that the viral tests exclusively target specialty keto/protein bread, whereas standard varieties like Honey Wheat fall apart normally. |\n| CON | Physical texture comes from gluten structure, not additives | stands | 8/10 | High vital wheat gluten and protein isolates inherently create structural resilience without requiring toxic chemicals. |\n| CON | Viral clips originated from app marketing campaigns | stands | 7/10 | Investigations revealed that the viral TikTok and Facebook videos were designed to sensationalize findings and drive downloads for third-party scanning apps. |\n| CON | Regulatory compliance ensures safety of permitted ingredients | stands | 6/10 | Permitted ingredients operate safely within regulatory thresholds set by food safety authorities. |\n\n**Strongest pro point:** Observable Sponge-Like Physical Mechanics in Viral Tests\n\n**Strongest con point:** Azodicarbonamide was removed from all products in 2013\n\n### Key uncertainties\n- Whether consumers consider high-protein isolates and ultra-processed restructuring inherently harmful or merely functional.\n- The exact proprietary baking techniques used to achieve low-carb structural integrity.\n\n### Next steps\n1. Review Snopes fact-checking data regarding specific bread variants and ingredient comparisons.\n2. Examine ingredient labels of standard versus keto-friendly specialty breads to understand structural differences.\n\n## Rebuttal transcript\n\n### Round 1 - CON\n\nThe opponent relies on a false premise: that physical resilience to moisture equals toxicity or the presence of \"harmful additives.\" While their point regarding the unusual water resistance of Nature's Own Protein + Wheat bread is technically correct, their causal link fails. \n\nFirst, the opponent's focus on heavy processed isolates misses the fundamental chemistry: dense plant proteins and wheat starch naturally form elastic, tightly bound gluten matrices when baked. This structural resilience is a deliberate, functional choice to achieve low-carb, high-protein profiles, not evidence of \"harmful additives.\" \n\nSecond, the opponent concedes that azodicarbonamide was removed in 2013, completely collapsing the viral narrative blaming toxic chemical blowing agents for the texture. Blaming \"ultra-processed exposure\" or standard permitted enzymes is a vague generalization unsupported by evidence showing any actual harm. Ultimately, a loaf holding its shape under water is the result of macronutrient engineering, not dangerous chemistry.\n\n### Round 1 - PRO\n\nThe opponent correctly notes that azodicarbonamide was removed in 2013 and that viral clips heavily sensationalize the trend to market scanning apps. Conceding this context does not salvage their core defense, however, because it sidesteps the fundamental physical reality of what is on the ingredient panel. \n\nThe opponent’s pivot to blaming \"natural gluten structure\" is unconvincing. Traditional bread is fundamentally built on flour, water, and yeast; when saturated, it disintegrates. In contrast, the heavy reliance on industrial-scale isolates—such as concentrated wheat protein isolate and pea protein—creates a tightly bound, rubbery matrix that diverges entirely from traditional baking. Whether labeled as traditional gluten or isolated structural proteins, the resulting high-protein, low-carb formulation engineers a dense, foam-like material that behaves mechanically like a household dish sponge under moisture and friction. \n\nRegulatory approval also does not negate the physical anomaly. The issue is not that the bread violates FDA toxicity thresholds, but rather that ultra-processed structural formulations alter food physics to such an extent that a baked good can function as a cleaning tool. Marketing hype and outdated additive myths aside, the physical mechanics observed in independent tests demonstrate that these specialized formulations produce an unnaturally resilient texture.\n\n## Moderator log\n- round 1: stop (max rounds 1)\n\n_Total tool calls: 6._\n"
+}

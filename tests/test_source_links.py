@@ -160,11 +160,11 @@ def test_a_stopped_debate_stops_in_the_check_too():
         _run(Checked(answer=Stopped("time is up")))
 
 
-def test_the_checker_sees_cited_pages_first_and_all_marked_as_untrusted():
+def test_the_checker_sees_only_the_cited_pages_marked_as_untrusted():
     model = Checked()
-    _run(model, checks=[CHECK, UNREAD])
+    _run(model, checks=[CHECK])
     asked = model.shared["checks"][0]
-    assert f"PAGE 1: {REAL_URL}" in asked and f"PAGE 2: {CHECK['url']}" in asked and UNREAD["url"] not in asked
+    assert f"PAGE 1: {REAL_URL}" in asked and CHECK["url"] not in asked  # opened for both sides, but not cited
     assert asked.index("POINT 1 (cites page 1): Same title") < asked.index("UNTRUSTED") < asked.index("PAGE 1:")
 
 
@@ -175,34 +175,30 @@ def test_the_report_shows_what_was_found(answer, shown):
     assert shown in render_markdown(_run(Checked(answer=answer)))
 
 
-def test_a_point_without_any_link_can_still_find_its_page():
+def test_without_links_nothing_is_checked():
     model = Checked(links=False)
-    point = _run(model)["pro_points"][0]
-    assert "POINT 1 (cites no page): Same title" in model.shared["checks"][0]
-    assert point.source_urls == [REAL_URL] and [(s.fit, s.origin) for s in point.support] == [("direct", "other")]
-
-
-class ReadsNothing(Checked):
-    """Searches, but never opens a page."""
-
-    def _generate(self, messages, *args, **kwargs):
-        result = super()._generate(messages, *args, **kwargs)
-        if any(call["name"] == "fetch_page" for call in result.generations[0].message.tool_calls):
-            result.generations[0].message = AIMessage(content="A report.")
-        return result
-
-
-def test_without_pages_nothing_is_checked():
-    model = ReadsNothing(links=False)
     _run(model)
     assert "checks" not in model.shared
 
 
-def test_at_most_eight_pages_are_checked_cited_ones_first():
-    model = Checked()
-    _run(model, checks=[CHECK | {"url": f"https://www.snopes.com/{n}"} for n in range(12)])
+class CitesTwelve(Checked):
+    """One point that cites twelve pages."""
+
+    def _structured(self, schema, messages):
+        if schema is PointList:
+            return PointList(points=[Point(title="t", detail="d", evidence="e", source_urls=TWELVE, strength=5)])
+        return super()._structured(schema, messages)
+
+
+TWELVE = [f"https://www.snopes.com/{n}" for n in range(12)]
+
+
+def test_at_most_eight_pages_are_checked():
+    model = CitesTwelve()
+    point = _run(model, checks=[CHECK | {"url": url} for url in TWELVE])["pro_points"][0]
     asked = model.shared["checks"][0]
-    assert f"PAGE 1: {REAL_URL}" in asked and "PAGE 8: " in asked and "PAGE 9: " not in asked
+    assert "PAGE 8: " in asked and "PAGE 9: " not in asked
+    assert point.source_urls[-4:] == TWELVE[-4:]  # the others stay, "not checked"
 
 
 def test_a_page_cannot_pretend_to_be_another_page():

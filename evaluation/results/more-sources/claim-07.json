@@ -1,0 +1,97 @@
+{
+ "id": 7,
+ "claim": "In 1990 Fred Rogers sued the Ku Klux Klan to stop racist phone recordings that imitated his show, and won",
+ "without_research": "false",
+ "failures": [],
+ "model": "google_genai:gemini-3.5-flash-lite",
+ "calls": 15,
+ "seconds": 65,
+ "kind": "claim",
+ "rating": "true",
+ "winner": "pro",
+ "confidence": 0.95,
+ "summary": "Fred Rogers and his production company did indeed file a federal lawsuit against the Missouri Knights of the Ku Klux Klan in October 1990 to stop racist phone recordings imitating his show, securing an emergency injunction and a settlement to destroy the tapes. While CON correctly highlights procedural details—such as the use of copyright/trademark law rather than a civil rights claim, and resolution via injunction/settlement rather than a trial verdict—these nuances do not make the core proposition false. Snopes and primary journalistic reports confirm the claim is true in substance.",
+ "own_page_used": true,
+ "fact_checks_read": [
+  "https://www.snopes.com/fact-check/mr-rogers-kkk-lawsuit"
+ ],
+ "points": {
+  "total": 10,
+  "supported": 9
+ },
+ "links": [
+  {
+   "side": "pro",
+   "point": "Lawsuit targeted racist hotline imitating Mister Rogers",
+   "url": "https://www.snopes.com/fact-check/mr-rogers-kkk-lawsuit",
+   "fit": "direct",
+   "passage": "Rogers and his production company, Family Communications Inc., sued the Missouri Knights of the Ku Klux Klan and three of its alleged members for impersonating him in racist and anti-gay telephone recordings, arguing that it infringed on trademarks and copyrights.",
+   "origin": "cited"
+  },
+  {
+   "side": "pro",
+   "point": "Legal action based on copyright and trademark infringement",
+   "url": "https://www.snopes.com/fact-check/mr-rogers-kkk-lawsuit",
+   "fit": "direct",
+   "passage": "Rogers and his production company, Family Communications Inc., sued the Missouri Knights of the Ku Klux Klan and three of its alleged members for impersonating him in racist and anti-gay telephone recordings, arguing that it infringed on trademarks and copyrights.",
+   "origin": "cited"
+  },
+  {
+   "side": "pro",
+   "point": "Federal judge issued an injunction on October 11, 1990",
+   "url": "https://www.snopes.com/fact-check/mr-rogers-kkk-lawsuit",
+   "fit": "direct",
+   "passage": "On Oct. 11, 1990, a federal district judge, Howard F. Sachs, ordered the defendants to stop playing the recordings and turn over the tapes and all related materials.",
+   "origin": "cited"
+  },
+  {
+   "side": "pro",
+   "point": "Defendants agreed to a settlement destroying tapes",
+   "url": "https://www.snopes.com/fact-check/mr-rogers-kkk-lawsuit",
+   "fit": "direct",
+   "passage": "On Oct. 21 of that year, the three men named in the lawsuit, who claimed they were not KKK members, agreed to destroy the tapes, The Associated Press reported .",
+   "origin": "cited"
+  },
+  {
+   "side": "con",
+   "point": "Lawsuit Was Settled via Injunction, Not a Trial Verdict",
+   "url": "https://www.snopes.com/fact-check/mr-rogers-kkk-lawsuit",
+   "fit": "direct",
+   "passage": "On Oct. 11, 1990, a federal district judge, Howard F. Sachs, ordered the defendants to stop playing the recordings and turn over the tapes and all related materials. On Oct. 21 of that year, the three men named in the lawsuit, who claimed they were not KKK members, agreed to destroy the tapes, The Associated Press reported .",
+   "origin": "cited"
+  },
+  {
+   "side": "con",
+   "point": "Defendants Were Not the National KKK Organization",
+   "url": "https://www.snopes.com/fact-check/mr-rogers-kkk-lawsuit",
+   "fit": "direct",
+   "passage": "Rogers and his production company, Family Communications Inc., sued the Missouri Knights of the Ku Klux Klan and three of its alleged members for impersonating him in racist and anti-gay telephone recordings, arguing that it infringed on trademarks and copyrights.",
+   "origin": "cited"
+  },
+  {
+   "side": "con",
+   "point": "Jointly Filed by Corporate Entity Family Communications Inc.",
+   "url": "https://www.snopes.com/fact-check/mr-rogers-kkk-lawsuit",
+   "fit": "direct",
+   "passage": "Rogers and his production company, Family Communications Inc., sued the Missouri Knights of the Ku Klux Klan and three of its alleged members for impersonating him in racist and anti-gay telephone recordings, arguing that it infringed on trademarks and copyrights.",
+   "origin": "cited"
+  },
+  {
+   "side": "con",
+   "point": "Legal Basis Was Copyright and Trademark Infringement",
+   "url": "https://www.snopes.com/fact-check/mr-rogers-kkk-lawsuit",
+   "fit": "direct",
+   "passage": "Rogers and his production company, Family Communications Inc., sued the Missouri Knights of the Ku Klux Klan and three of its alleged members for impersonating him in racist and anti-gay telephone recordings, arguing that it infringed on trademarks and copyrights.",
+   "origin": "cited"
+  },
+  {
+   "side": "con",
+   "point": "Resolution Occurred Rapidly Within Weeks in October 1990",
+   "url": "https://www.snopes.com/fact-check/mr-rogers-kkk-lawsuit",
+   "fit": "direct",
+   "passage": "On Oct. 11, 1990, a federal district judge, Howard F. Sachs, ordered the defendants to stop playing the recordings and turn over the tapes and all related materials. On Oct. 21 of that year, the three men named in the lawsuit, who claimed they were not KKK members, agreed to destroy the tapes, The Associated Press reported .",
+   "origin": "cited"
+  }
+ ],
+ "report": "# Trial report\n\n**Input:** In 1990 Fred Rogers sued the Ku Klux Klan to stop racist phone recordings that imitated his show, and won\n\n**Type:** claim &nbsp;|&nbsp; **Proposition:** In 1990 Fred Rogers sued the Ku Klux Klan to stop racist phone recordings that imitated his show, and won.\n\n## Verdict: PRO wins - The claim is TRUE (confidence 95%)\n\n\n**Claim rating:** TRUE\n\nFred Rogers and his production company did indeed file a federal lawsuit against the Missouri Knights of the Ku Klux Klan in October 1990 to stop racist phone recordings imitating his show, securing an emergency injunction and a settlement to destroy the tapes. While CON correctly highlights procedural details—such as the use of copyright/trademark law rather than a civil rights claim, and resolution via injunction/settlement rather than a trial verdict—these nuances do not make the core proposition false. Snopes and primary journalistic reports confirm the claim is true in substance.\n\n### Majority count\n\n| | Points standing | Weighted score |\n|---|---|---|\n| PRO | 5 / 5 | 47.0 |\n| CON | 5 / 5 | 32.0 |\n\nPoints without a ruling: 0\n\n## Pros - The claim is TRUE\n\n| # | Point | Detail | Evidence | Strength | Sources |\n|---|---|---|---|---|---|\n| 1 | **Federal lawsuit filed in October 1990** | Fred Rogers and his production company, Family Communications Inc., officially filed a federal lawsuit against the Missouri Knights of the Ku Klux Klan and three individuals on October 9, 1990. | On October 9, 1990, Fred Rogers and Family Communications Inc. filed a federal lawsuit against the Missouri Knights of the Ku Klux Klan and three individuals. | 10/10 | unverified |\n| 2 | **Lawsuit targeted racist hotline imitating Mister Rogers** | The KKK operated phone recordings that deliberately imitated the voice, songs, and format of Mister Rogers' Neighborhood to broadcast racist slurs, white supremacist messaging, and homophobic rhetoric. | The KKK phone hotline circulated recorded messages imitating Mister Rogers to spread racist and homophobic messaging, including violent and offensive scenarios. | 10/10 | [1](https://www.snopes.com/fact-check/mr-rogers-kkk-lawsuit): “Rogers and his production company, Family Communications Inc., sued the Missouri Knights of the Ku Klux Klan and three of its alleged members for impersonating him in racist and anti-gay telephone recordings, arguing that it infringed on trademarks and copyrights.” |\n| 3 | **Legal action based on copyright and trademark infringement** | Rogers and his company pursued the legal case on the grounds of trademark and copyright infringement, asserting that misappropriating the show's persona to spread hate was entirely antithetical to their values. | The legal action was based on trademark and copyright infringement, arguing the unauthorized appropriation opposed everything Rogers and Family Communications stood for. | 10/10 | [1](https://www.snopes.com/fact-check/mr-rogers-kkk-lawsuit): “Rogers and his production company, Family Communications Inc., sued the Missouri Knights of the Ku Klux Klan and three of its alleged members for impersonating him in racist and anti-gay telephone recordings, arguing that it infringed on trademarks and copyrights.” |\n| 4 | **Federal judge issued an injunction on October 11, 1990** | Federal District Judge Howard F. Sachs ruled in favor of Fred Rogers immediately, issuing a restraining order that commanded the defendants to stop playing the recordings and turn over all related tapes. | Federal District Judge Howard F. Sachs issued an injunction on October 11, 1990, ordering defendants to stop playing the recordings and surrender all tapes. | 10/10 | [1](https://www.snopes.com/fact-check/mr-rogers-kkk-lawsuit): “On Oct. 11, 1990, a federal district judge, Howard F. Sachs, ordered the defendants to stop playing the recordings and turn over the tapes and all related materials.” |\n| 5 | **Defendants agreed to a settlement destroying tapes** | The legal battle concluded when the defendants agreed to a settlement on October 21, 1990, committing to destroy all infringing recordings and tapes, giving Rogers a complete victory. | On October 21, 1990, defendants agreed to a settlement consenting to destroy the tapes and all infringing recordings. | 10/10 | [1](https://www.snopes.com/fact-check/mr-rogers-kkk-lawsuit): “On Oct. 21 of that year, the three men named in the lawsuit, who claimed they were not KKK members, agreed to destroy the tapes, The Associated Press reported .” |\n\n## Cons - The claim is FALSE or misleading\n\n| # | Point | Detail | Evidence | Strength | Sources |\n|---|---|---|---|---|---|\n| 1 | **Lawsuit Was Settled via Injunction, Not a Trial Verdict** | The claim implies a traditional courtroom win with a judgment or damages. In reality, the legal action concluded when a federal judge issued a preliminary injunction and the parties reached an out-of-court settlement agreement where defendants agreed to destroy the tapes. | On October 11, 1990, U.S. District Judge Howard F. Sachs issued a preliminary injunction, followed by an October 21, 1990 settlement where defendants agreed to destroy the tapes. | 9/10 | [1](https://www.snopes.com/fact-check/mr-rogers-kkk-lawsuit): “On Oct. 11, 1990, a federal district judge, Howard F. Sachs, ordered the defendants to stop playing the recordings and turn over the tapes and all related materials. On Oct. 21 of that year, the three men named in the lawsuit, who claimed they were not KKK members, agreed to destroy the tapes, The Associated Press reported .” |\n| 2 | **Defendants Were Not the National KKK Organization** | The claim is misleading because it states Fred Rogers sued the Ku Klux Klan as a monolithic national entity. The actual defendants were the Missouri Knights of the Ku Klux Klan and three individuals who claimed they were not even members. | The lawsuit targeted the Missouri Knights of the Ku Klux Klan and three individual men rather than the overarching national KKK organization. | 8/10 | [1](https://www.snopes.com/fact-check/mr-rogers-kkk-lawsuit): “Rogers and his production company, Family Communications Inc., sued the Missouri Knights of the Ku Klux Klan and three of its alleged members for impersonating him in racist and anti-gay telephone recordings, arguing that it infringed on trademarks and copyrights.” |\n| 3 | **Jointly Filed by Corporate Entity Family Communications Inc.** | The legal action was not just an individual personal lawsuit by Fred Rogers. It was co-plaintiffed by his production company because the matter centered on registered trademarks and copyrights. | Fred Rogers and Family Communications Inc. (FCI) jointly brought the legal action to protect registered copyrights and intellectual property. | 8/10 | [1](https://www.snopes.com/fact-check/mr-rogers-kkk-lawsuit): “Rogers and his production company, Family Communications Inc., sued the Missouri Knights of the Ku Klux Klan and three of its alleged members for impersonating him in racist and anti-gay telephone recordings, arguing that it infringed on trademarks and copyrights.” |\n| 4 | **Legal Basis Was Copyright and Trademark Infringement** | Characterizing the dispute simply as stopping racist phone recordings misses the legal framing of the case. The lawsuit was legally grounded in intellectual property violations, trademark misappropriation, and unfair competition. | The suit focused on the unauthorized imitation of show sound effects, songs, and Rogers' vocal cadence to infringe on intellectual property. | 7/10 | [1](https://www.snopes.com/fact-check/mr-rogers-kkk-lawsuit): “Rogers and his production company, Family Communications Inc., sued the Missouri Knights of the Ku Klux Klan and three of its alleged members for impersonating him in racist and anti-gay telephone recordings, arguing that it infringed on trademarks and copyrights.” |\n| 5 | **Resolution Occurred Rapidly Within Weeks in October 1990** | Framing the event as a standard 1990 lawsuit overlooks the swift, abbreviated nature of the proceedings. The entire legal battle was filed, heard via emergency injunction, and resolved via settlement within the span of October 1990. | The events and legal resolutions transpired entirely within October 1990 through a fast-tracked injunction and settlement process. | 6/10 | [1](https://www.snopes.com/fact-check/mr-rogers-kkk-lawsuit): “On Oct. 11, 1990, a federal district judge, Howard F. Sachs, ordered the defendants to stop playing the recordings and turn over the tapes and all related materials. On Oct. 21 of that year, the three men named in the lawsuit, who claimed they were not KKK members, agreed to destroy the tapes, The Associated Press reported .” |\n\n## Published fact-checks found\n\n- [Mr. Rogers sued the KKK and won. Here's the full story / Snopes.com](https://www.snopes.com/fact-check/mr-rogers-kkk-lawsuit)\n\n## Judge's rulings\n\n| Side | Point | Outcome | Weight | Reason |\n|---|---|---|---|---|\n| PRO | Federal lawsuit filed in October 1990 | stands | 8/10 | Although this point lacks an explicit source passage in its block, the timeline is fully corroborated by Snopes and other pro/con evidence. |\n| PRO | Lawsuit targeted racist hotline imitating Mister Rogers | stands | 10/10 | Directly supported by the Snopes article detailing the specific impersonation and racist content. |\n| PRO | Legal action based on copyright and trademark infringement | stands | 9/10 | Verified by the Snopes source showing the suit was brought on trademark and copyright grounds. |\n| PRO | Federal judge issued an injunction on October 11, 1990 | stands | 10/10 | Directly verified by the Snopes text regarding Judge Howard F. Sachs' order. |\n| PRO | Defendants agreed to a settlement destroying tapes | stands | 10/10 | Verified by the Snopes report detailing the October 21 agreement to destroy the tapes. |\n| CON | Lawsuit Was Settled via Injunction, Not a Trial Verdict | stands | 7/10 | True as a clarification of legal procedure, but it complements rather than refutes the pro claim. |\n| CON | Defendants Were Not the National KKK Organization | stands | 7/10 | Accurate nuance regarding the Missouri chapter and individual defendants, though a state chapter operates under the KKK banner. |\n| CON | Jointly Filed by Corporate Entity Family Communications Inc. | stands | 6/10 | True context that protects intellectual property, but does not invalidate the fact that Rogers sued. |\n| CON | Legal Basis Was Copyright and Trademark Infringement | stands | 7/10 | Correctly identifies the legal mechanism used to achieve the injunction. |\n| CON | Resolution Occurred Rapidly Within Weeks in October 1990 | stands | 5/10 | Accurate description of the swift timeline of the legal proceedings. |\n\n**Strongest pro point:** Federal judge issued an injunction on October 11, 1990\n\n**Strongest con point:** Lawsuit Was Settled via Injunction, Not a Trial Verdict\n\n### Key uncertainties\n- Whether the individual defendants were formal card-carrying members of the KKK or merely associated with the Missouri Knights chapter.\n\n### Next steps\n1. Read the full Snopes fact-check on the Mister Rogers KKK lawsuit for complete background.\n2. Examine how intellectual property law can be deployed to counter unauthorized hateful impersonations.\n\n## Rebuttal transcript\n\n### Round 1 - CON\n\nThe opponent largely concedes the core facts—that this was an intellectual property dispute settled via an injunction rather than a courtroom trial verdict, and that it involved a localized splinter group rather than the national KKK organization. While the opponent labels this a \"complete\n victory,\" framing the claim as a traditional lawsuit won in court is misleading. \n\nFirst, the opponent glosses over the nature of the defendants: the suit targeted the Missouri Knights and individuals who explicitly denied KKK membership, not the overarching national entity. Second, treating this as a standard civil win ignores that it concluded within weeks entirely through an emergency preliminary injunction and an out-of-court settlement to destroy tapes, rather than a judicial trial finding. Finally, the claim oversimplifies the legal mechanism; because it centered on copyright and trademark infringement brought jointly with Family Communications Inc., it was fundamentally an intellectual property action, not a direct defamation or civil rights lawsuit against hate speech.\n\n### Round 1 - PRO\n\nThe opponent’s arguments are largely matters of semantics and fail to refute the core truth of the claim. \n\nFirst, objecting to the word \"won\" because the case ended in an injunction and a settlement is a weak linguistic nitpick. Securing an emergency federal court order commanding the defendants to halt their activity, followed by a settlement where they capitulated and destroyed the tapes, is a complete legal victory. In civil litigation, a plaintiff who achieves every objective sought achieves a win.\n\nSecond, pointing out that the suit targeted a state chapter (the Missouri Knights) rather than a monolithic national entity changes nothing about the fundamental fact that Fred Rogers sued and stopped the KKK. A local branch of the Ku Klux Klan is still the KKK. Furthermore, whether the named individuals were card-carrying members or rogue affiliates operating under the banner of the Missouri Knights, the judiciary intervened directly against their organization's racist hotline.\n\nFinally, noting that Family Communications Inc. was a co-plaintiff and that the legal mechanism used was copyright and trademark law only reinforces *how* Rogers successfully stopped them. Using intellectual property rights was the strategic tool to shut down hate speech disguised as his television persona. The timeline, the parties, the infringement, and the ultimate outcome are entirely consistent with the proposition. The claim stands proven.\n\n## Moderator log\n- round 1: stop (max rounds 1)\n\n_Total tool calls: 4._\n"
+}

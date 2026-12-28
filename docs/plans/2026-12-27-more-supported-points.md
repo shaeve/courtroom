@@ -1,6 +1,6 @@
 # More Points With a Supporting Page - Implementation Plan
 
-Status: **tasks 1 and 2 are built and online. Task 3, the measurement, is half done** (see the accuracy test).
+Status: **done. Task 3, the measurement, met three of four targets but found too many weak links, so task 2 was taken out again on 28 December. Task 1 stays** (see the accuracy test).
 
 **Goal:** More points end up with a page that really supports them, without accepting weaker proof and without more AI calls.
 

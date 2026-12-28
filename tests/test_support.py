@@ -76,20 +76,10 @@ def test_a_skipped_link_stays_unchecked_and_odd_numbers_are_ignored():
     assert point.source_urls == [A, B] and [s.url for s in point.support] == [A]
 
 
-def test_an_uncited_page_is_added_only_with_a_real_direct_passage():
-    point = _apply(_point(B), (1, 2, "", "none"), (1, 1, GOOD, "direct"))
-    assert point.source_urls == [A] and point.support == [Support(url=A, fit="direct", passage=GOOD, origin="other")]
-    assert _apply(_point(B), (1, 1, "words that are not on this page", "direct")).support == []
-
-
-def test_an_uncited_related_page_is_not_added():
-    point = _apply(_point(B), (1, 1, GOOD, "related"))
-    assert point.source_urls == [B] and point.support == []  # B was not mentioned, so it stays "not checked"
-
-
-def test_an_uncited_page_is_added_once():
-    point = _apply(_point(), (1, 1, GOOD, "related"), (1, 1, GOOD, "direct"), (1, 1, GOOD, "direct"))
-    assert point.source_urls == [A] and len(point.support) == 1
+def test_a_page_the_point_did_not_cite_is_not_added():
+    point = _apply(_point(B), (1, 1, GOOD, "direct"))
+    assert point.source_urls == [B] and point.support == []  # nothing was said about B, so it stays "not checked"
+    assert _apply(_point(), (1, 1, GOOD, "direct")).source_urls == []
 
 
 def test_the_model_cannot_claim_support_itself():

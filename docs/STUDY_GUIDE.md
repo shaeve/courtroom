@@ -473,7 +473,7 @@ URLs are compared after trimming, removing a trailing `/` and lowercasing. A poi
 
 **Then the program opens what nobody read** (`debate/sources.py`): up to four cited search-only pages for each side, within 20 seconds and without an AI call. Those it could read become verified.
 
-**Then the support check** (`check_links` in `graph.py`, `debate/support.py`): the moderator model gets the points and up to eight pages that its side read, cited ones first, and copies one passage for each link, saying whether it fits directly, is only related, or is missing. `find_passage` looks the passage up on the page, word for word. "Direct" stays verified and shows the page's whole sentence; "related" is listed apart; anything else loses its link. A page that the point did not cite is added only if it supports the point directly. If the check fails, the links stay and are labelled "not checked".
+**Then the support check** (`check_links` in `graph.py`, `debate/support.py`): the moderator model gets the points and up to eight of the pages they cite, and copies one passage for each link, saying whether it fits directly, is only related, or is missing. `find_passage` looks the passage up on the page, word for word. "Direct" stays verified and shows the page's whole sentence; "related" is listed apart; anything else loses its link. If the check fails, the links stay and are labelled "not checked".
 
 **Quotes from a pasted text** (`own_quotes`): for a decision or open question of more than 300 characters, the text itself is the last page of this check. A sentence found there is stored in `Point.own_text`, apart from the sources, and labelled "not independently checked". A claim is never quoted, so a rumour cannot back itself.
 
@@ -491,7 +491,7 @@ Flattens a message's content, which may be a string or a list of content blocks,
 |---|---|---|
 | `MODERATOR_FRAME` | `frame` | Classify claim/decision/open, one-sentence proposition, side labels, 3-5 criteria, 3-5 queries per side (include fact-checkers, official data, counter-examples) |
 | `RESEARCHER` | research nodes | Build the strongest *honest* case; use search then **read** pages; use calculator; collect N distinct points with evidence; never invent facts/URLs; mark unverifiable things; only opened pages count as verified; finish with a dossier |
-| `CHECK_LINKS` | support check | Copy one passage per cited page, word for word; say what it is about and whether it fits directly, is related, or is missing. Also name uncited pages that directly support a point |
+| `CHECK_LINKS` | support check | Copy one passage per cited page, word for word; say what it is about and whether it fits directly, is related, or is missing. |
 | `EXTRACT_POINTS` | point extraction | Only points supported by the dossier; copy URLs from it; rate strength honestly (8-10 verified reliable, 4-7 plausible/single source, 1-3 weak); strongest first |
 | `REBUTTAL` | rebuttal nodes | Attack the opponent's strongest points first; may fact-check; **concede genuinely strong points**; under 300 words |
 | `GATE` | `gate` | Continue only if another round brings new arguments/evidence on an unresolved, material point |

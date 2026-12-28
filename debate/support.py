@@ -116,13 +116,6 @@ def apply_checks(points: list[Point], urls: list[str], pages: dict[str, str], ch
                     if check.fit == "direct":
                         kept.append(url)
                     break
-        cited = {_bare(url) for url in point.source_urls}
-        for (asked, url), found in answers.items():  # a page the point did not name counts only with real, direct proof
-            if asked == number and _bare(url) not in cited:
-                passage = next((p for c in found if c.fit == "direct" and (p := find_passage(c.passage, pages[url]))), None)
-                if passage:
-                    kept.append(url)
-                    support.append(Support(url=url, fit="direct", passage=passage, origin="other"))
         result.append(point.model_copy(update={"source_urls": kept, "support": support}))
     return result
 

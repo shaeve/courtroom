@@ -127,13 +127,13 @@ def _page_text(url: str, texts: dict[str, str]) -> str:
 
 
 def _check_request(points: list[Point], urls: list[str], pages: dict[str, str], own: str = "") -> str:
-    """The points with the numbers of the pages they cite, then all pages. The user's own text is the last page, for every point."""
+    """The points with the numbers of the pages they cite, then those pages. The user's own text is the last page, for every point."""
     last = [str(len(urls) + 1)] if own else []
     cited = {n: ", ".join([str(urls.index(u) + 1) for u in p.source_urls if u in urls] + last) for n, p in enumerate(points, 1)}
     if own:
         urls, pages = [*urls, OWN_TEXT], pages | {OWN_TEXT: own}
-    claims = "\n\n".join(f"POINT {n} (cites {'page ' + cited[n] if cited[n] else 'no page'}): {p.title}\n{p.detail}\nEvidence: {p.evidence}"
-                         for n, p in enumerate(points, 1))
+    claims = "\n\n".join(f"POINT {n} (cites page {cited[n]}): {p.title}\n{p.detail}\nEvidence: {p.evidence}"
+                         for n, p in enumerate(points, 1) if cited[n])
     fake = re.compile(r"^\s*(?=(?:END OF )?PAGE \d|POINT \d)", re.I | re.M)  # a page must not look like several
     texts = "\n\n".join(f"PAGE {n}: {url}\n{fake.sub('> ', pages[url])}\nEND OF PAGE {n}" for n, url in enumerate(urls, 1))
     return f"{claims}\n\n{_untrusted(texts)}"
@@ -245,8 +245,6 @@ def build_graph(
         points = [p.model_copy(update={"support": [], "own_text": "", "source_urls": list(dict.fromkeys(first.setdefault(u.strip().rstrip("/"), u) for u in p.source_urls))})
                   for p in points]
         pages = {url: text for url in first.values() if (text := _page_text(url, texts))}
-        cited = {_norm(url) for url in pages}
-        pages |= {url: text for url, text in texts.items() if text and _norm(url) not in cited}  # models name the wrong page now and then
         pages = dict(list(pages.items())[:MAX_CHECKED_PAGES])
         urls = list(pages)
         if not points or not (urls or own):

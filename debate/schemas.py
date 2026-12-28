@@ -36,7 +36,7 @@ class Support(BaseModel):
     url: str
     fit: Literal["direct", "related"]
     passage: str
-    # cited: the researcher read and named it. opened: named, but the program had to open it. other: read, but found by the check.
+    # cited: the researcher read and named it. opened: named, but the program had to open it. other: only in older debates, found on a page the point did not cite.
     origin: Literal["cited", "opened", "other"] = "cited"
 
 
@@ -61,7 +61,7 @@ class PointList(BaseModel):
 
 
 class LinkCheck(BaseModel):
-    """The checker's answer for one point and one page."""
+    """The checker's answer for one point and one page that it cites."""
 
     point: int = Field(description="Number of the point.")
     page: int = Field(description="Number of the page.")
@@ -78,7 +78,7 @@ class LinkCheck(BaseModel):
 
 
 class LinkChecks(BaseModel):
-    checks: list[LinkCheck] = Field(description="One entry for EVERY point and page that it cites, and one for any other page that directly supports a point.")
+    checks: list[LinkCheck] = Field(description="One entry for EVERY point and page that it cites.")
 
 
 class GateDecision(BaseModel):
